@@ -46,6 +46,7 @@ Thumbs.db
 renv/library/
 renv/python/
 renv/staging/
+admin
 
 # dont ignore derived variables xlsx file
 !derived_variables*.xlsx
