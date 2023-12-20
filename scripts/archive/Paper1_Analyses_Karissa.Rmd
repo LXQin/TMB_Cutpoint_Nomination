@@ -5,48 +5,54 @@ output:
   pdf_document: default
   word_document: default
 date: "2023-05-26"
-editor_options: 
-  chunk_output_type: console
 ---
+## R setup
+Import predictIO data, load R packages and functions
 
-```{r data and functions import, include=FALSE, message=F}
-
+```{r setup, include=FALSE, message=F}
 # Importing data and functions
 library(ggpubr)
 knitr::opts_chunk$set(echo = TRUE)
 options(knitr.kable.NA = '')
-load(here::here("raw-data", "ICB_snv_filtered.RData"))
+# load('/Users/ijaljuli/Library/CloudStorage/GoogleDrive-jaljuli.iman@gmail.com/My Drive/TMB material/MSK_TMB/PredictIO.data/Discovery_cohort/ICB_snv_filtered.RData')
+load(here::here("ICB_snv_filtered.RData"))
 
-source(file = 
-         here::here('scripts',
-                    'interaction_estimation_simulations_functions_Karissa.R'))
+# load("/Users/ijaljuli/Library/CloudStorage/GoogleDrive-jaljuli.iman@gmail.com/My Drive/TMB material/MSK_TMB/PredictIO-main/results/nsTMB/nsTMB.cutoff.RData")
 
+load(here::here("nsTMB.cutoff.RData"))
+
+# source('/Users/ijaljuli/Library/CloudStorage/GoogleDrive-jaljuli.iman@gmail.com/My Drive/TMB material/MSK_TMB/interaction_estimation_simulations_functions_Karissa.R')
+
+source(file = here::here('interaction_estimation_simulations_functions_Karissa.R'))
 ```
 
+## Data exploratory analysis
 
-```{r first, message=F, include=FALSE, warning=F}
-# this chunk arranges the data in a long-form data frame
+
+```{r first, message=F, warning=F}
+# this chinck arranges the data in a long-form data frame
+
 
 study <- names(snv)
 tumors <- tab_TMB10 <- tab_TMB10_event <- data.summary <- NULL
 time_censor <- 36
 study.dat.all <- NULL
+# Tumor types
+# for( i in 1:length(study)){
+#   tumor <- names( table( Biobase::phenoData( snv[[i]] )$primary ) )
+#   tumors <- rbind( data.frame(tumor = tumor, study = study[i]) , tumors)
+# }
 
 selected.tumors <- c('Melanoma', 'Lung', 'Kidney', 'Ureteral', 'Bladder')#,  'Other'
+# tumors <- tumors %>% filter(tumor %in% selected.tumors )
 
-# Arranging the data of the selected tumors in a data frame
+# Arranging the data of the selected tomurs in a data frame
 for (j in seq_along(selected.tumors)){
   tum <- selected.tumors[j]
   study.dat <- NULL
   for (i in seq_along(study)){
-    # Use unclass(phenoData(snv[[i]])) to explore the data object phenoData(snv[[i]])
-    # extracting outcomes:
     OS_study <- phenoData(snv[[i]])$os[ phenoData(snv[[i]])$primary ==tum ]
     PFS_study <- phenoData(snv[[i]])$pfs[ phenoData(snv[[i]])$primary ==tum ]
-    RR_study <- phenoData(snv[[i]])$response[ phenoData(snv[[i]])$primary ==tum ] %>% 
-      recode(., 'NR'='0', 'R'='1') %>% as.numeric(.)
-    
-    # extracting time of event:
     if(length(PFS_study)!=0){
       time.pfs <- phenoData(snv[[i]])$t.pfs[ phenoData(snv[[i]])$primary == tum ]
       tmb <- phenoData(snv[[i]])$nsTMB_perMb[ phenoData(snv[[i]])$primary == tum]
@@ -54,36 +60,27 @@ for (j in seq_along(selected.tumors)){
     }else{
       time.pfs <- NA
     }
-    
-    if(length(OS_study) != 0){
+    if(length(OS_study)!=0){
       time.os <- phenoData(snv[[i]])$t.os[ phenoData(snv[[i]])$primary == tum ]
       tmb <- phenoData(snv[[i]])$nsTMB_perMb[ phenoData(snv[[i]])$primary == tum]
       tmb_log10 = log10( tmb + .5 )
     }else{
       time.os <- NA
     }
-    if(length(RR_study)!=0){
-      tmb <- phenoData(snv[[i]])$nsTMB_perMb[ phenoData(snv[[i]])$primary == tum]
-      tmb_log10 = log10( tmb + .5 )
-    }
-    if( (length(OS_study)==0) & (length(PFS_study)==0)  & (length(RR_study)==0) ) next
-    # outcomes, tmb, eventimes in one data frame:
+    if( (length(OS_study)==0) & (length(PFS_study)==0) ) next
     study.dat <- rbind(data.frame(study = rep(study[i], length(tmb)), Tumor = tum,
                                   tmb = (tmb>=10), tmb_log10= tmb_log10, 
                                   tmb_cont = tmb, 
                                   os = OS_study, time.os = time.os,
-                                  pfs = PFS_study, time.pfs = time.pfs,
-                                  rr = RR_study),
+                                  pfs = PFS_study, time.pfs = time.pfs),
                        study.dat)
   }
-  # eventtime censoring at 36 months :
   study.dat <- study.dat %>% 
     mutate( os = replace(os, time.os > time_censor, 0), pfs = replace(pfs, time.pfs > time_censor, 0)) %>%
     mutate(time.os = replace(time.os, time.os > time_censor, time_censor), time.pfs = replace(time.pfs, time.pfs > time_censor, time_censor))
 
     study.dat.all <- rbind(study.dat, study.dat.all)
 
-    # Summary tables for the paper
   tab <- study.dat %>% 
     filter(!is.na(time.os)) %>%
     group_by(Tumor,study) %>%
@@ -112,58 +109,30 @@ for (j in seq_along(selected.tumors)){
 nums.table <- rbind( tab_TMB10[colnames(tab_TMB10_event)] , tab_TMB10_event)
 nums.table <- replace_dups(nums.table, column = 'study')
 nums.table <- replace_dups(nums.table, column = 'Tumor')
-
-write_csv(nums.table %>% 
-            ungroup()  %>% 
-            mutate_all(replace.na) ,
-          here::here('data', 'TMB_numbers.csv'))
-```
-
-## Table 1:
-### \% of pateints with $TMB \geq 10$ per cancer site/study. 
-
-```{r print table 1,  message=F, echo=FALSE, warning=F}
-write_csv(nums.table %>% 
-            ungroup() %>% 
-            mutate_all(replace.na) %>% 
-            filter(os=='') %>% 
-            dplyr::select(-os) , here::here('data', 'TMB_numbers_noEvent.csv'))
+write_csv(nums.table %>% ungroup()%>% mutate_all(replace.na), here::here('TMB_numbers.csv'))
 
 knitr::kable(nums.table) 
-```
+
+write_csv(nums.table %>% ungroup()  %>% mutate_all(replace.na) %>% filter(os=='') %>% select(-os) , here::here('TMB_numbers_noEvent.csv'))
 
 
-### Summary statics to inlude in the manuscript: ranges of TMB (1) per tumor/study (2) per tumor site 
-
-
-```{r more summary statistics,  message=F, echo=FALSE, warning=F}
-
-# TMB ranges per tumor/study:
 study.dat.all %>% mutate(tmb_cont = as.numeric(tmb_cont)) %>% 
   filter(!is.na(time.os)) %>%
   group_by(Tumor, study) %>%
-  summarize( Min = min(tmb_cont) , Max = max(tmb_cont) ) %>% 
-  knitr::kable(.)
-# TMB ranges per tumor:
+  summarize(Max = max(tmb_cont) ) %>% knitr::kable(.)
 
 study.dat.all %>% mutate(tmb_cont = as.numeric(tmb_cont)) %>% 
   filter(!is.na(time.os)) %>%
   filter(tmb_cont>0) %>%
   group_by(Tumor) %>%
-  summarize( Min = min(tmb_cont) , Max = max(tmb_cont)) %>% knitr::kable(.)
+  summarize(Max = max(tmb_cont), Min = min(tmb_cont) ) %>% knitr::kable(.)
 
-# Sample sizes per tumor/study
+
 study.dat.all.samplesize <- study.dat.all %>%
   group_by(study, Tumor) %>%
   summarise(n=n()) # %>% mutate(n=n/355)
 
-```
-
-## Figure 1: TMB boxplots
-
-```{r Figure 1,  message=F, echo=FALSE, warning=F}
-# boxplots of TMB  per tumor/study , TMB vs. study
-TMB_boxplot <- ggplot(study.dat.all %>% left_join(study.dat.all.samplesize) ) +
+ggplot(study.dat.all %>% left_join(study.dat.all.samplesize)) +
   geom_hline(yintercept = 10, color = 'black', alpha=0.5)+
   geom_boxplot(aes(x=study, y=tmb_cont, alpha =n), fill='black') +
   facet_grid(Tumor~.)+
@@ -171,8 +140,8 @@ TMB_boxplot <- ggplot(study.dat.all %>% left_join(study.dat.all.samplesize) ) +
   ylab('TMB (log scale)')+
   theme(axis.text.x = element_text(angle = 90))
 
-# boxplots of TMB  per tumor/study , TMB vs. cohort size
-TMB_boxplot_smaplesize <- ggplot(study.dat.all %>% left_join(study.dat.all.samplesize)%>% filter(Tumor != 'All cancer types')) +
+
+TMB_boxplot <- ggplot(study.dat.all %>% left_join(study.dat.all.samplesize)) +
   geom_hline(yintercept = 10, color = 'black', alpha=0.5)+
   geom_boxplot(aes(x=n, y=tmb_cont, fill=study), width=.15) +
   facet_grid(Tumor~.)+
@@ -182,81 +151,16 @@ TMB_boxplot_smaplesize <- ggplot(study.dat.all %>% left_join(study.dat.all.sampl
   xlab('Cohort Size')+
   theme(axis.text.x = element_text(angle = 90))
 
-ggarrange(TMB_boxplot, TMB_boxplot_smaplesize , nrow=1, legend="bottom")
-
-TMB_boxplot_smaplesize
 
 ```
 
-```{r }
-# paper boxplots of TMB  per tumor/study , TMB vs. cohort size
 
-pl_data <- study.dat.all %>% left_join(study.dat.all.samplesize) %>% 
-  filter(Tumor != 'All cancer types')
+Next re-analyze the data via meta-analysis for $c=1,\dots ,21$, where 21 is the $90^{th}$ percentile of TMB in the combined data set. 
 
+```{r OS analysis, echo=TRUE, message=F, warning=F}
 
-library(scales)
-pl_data %>%
-  rename("Study" = study) %>%
-  ggplot() +
-# geom_hline(yintercept = log10(10), color = 'black', alpha=0.5)+
-  geom_boxplot(aes(x=n, y = tmb_cont + 1, fill=Study), width=20) +
-   ylim(c(0, 10^3)) +
-
-   scale_y_log10(breaks = trans_breaks("log10", function(x) 10^x),
-            labels = trans_format("log10", math_format(10^.x))
-            ) +
-  # scale_y_continuous(trans='log10', 
-  #                          breaks=function(x) 10^x, 
-  #                          #labels = function(x) round(x,-3)
-  #                          ) +
-
- # geom_boxplot(aes(x=n, y = tmb_log10, fill=study), width=20) +
-  facet_grid(Tumor~.) +
-  # scale_y_log10() +
-  # scale_x_log10() +
-  ylab('TMB (log 10 scale)')+
-  
-  xlab('Cohort Size')+
-  theme(axis.text.x = element_text(angle = 90)) + 
-  theme_bw()
-
-ggsave(here::here("outputs", "tmb-fig-1.png"), height = 7, width = 8)
-
-```
-
-```{r}
-# Violin Version
-
-pl_data %>%
-  rename("Study" = study) %>%
-  ggplot() +
-# geom_hline(yintercept = log10(10), color = 'black', alpha=0.5)+
-  geom_violin(aes(x=n, y = tmb_cont + 1, fill=Study), width=16, alpha = .6) +
-   ylim(c(0, 10^3)) +
-
-   scale_y_log10(breaks = trans_breaks("log10", function(x) 10^x),
-            labels = trans_format("log10", math_format(10^.x))
-            ) +
-
-  facet_grid(Tumor~.) +
-  # scale_y_log10() +
-  # scale_x_log10() +
-  ylab('TMB (log 10 scale)')+
-  
-  xlab('Cohort Size')+
-  theme(axis.text.x = element_text(angle = 90)) + 
-  theme_bw()
-
-ggsave(here::here("outputs", "tmb-violin-fig-1.png"), height = 7, width = 8)
-```
-
-Next re-analyze the data via meta-analysis for $c=1,2,\dots,20$ where is the $90^{th}$ percentile of TMB in the combined data set. 
-
-```{r OS+PFS+R analysis, echo=F, message=F, warning=F}
-
-
-replica_analysis.os <-  RMA.pvals.os <- CHRs.os <- NULL
+replica_analysis.os <-  RMA.pvals.os <- NULL
+CHRs.os <- NULL
 
 cutpoints <- seq(from = round(quantile(study.dat.all$tmb_cont,  0.10)),
                  to =   round(quantile(study.dat.all$tmb_cont,  0.9)) , by = 1)
@@ -267,7 +171,6 @@ ce <- F
 truncT <- 0.2 # truncation parameter for the replicability analysis
 # the variable "skip.study" is used in many occasions to set rules for discarding groups according to various rules of thumb
 selected.tumors <- c('All cancer types',selected.tumors)
-
 ### Overall Survival (OS) analysis
 for (j in seq_along(selected.tumors)) {
   for (cutp in cutpoints){
@@ -278,13 +181,12 @@ for (j in seq_along(selected.tumors)) {
     if(nrow(study.dat.os)==0) next
     
     studies <- unique(study.dat.os$study) 
-    HR <- SE <- PV <-  NULL
-    # extracting summary statistics for each individual study:
+    HR <- SE <- PV <- cin <- NULL
+    # extracting summary statistics:
     for ( site in studies ){
       skip.study <- F
       tt <- subset( study.dat.os, study == site)
       if (sum(tt$os)<5) skip.study <- T
-      # if (sum(1-tt$os)<5) skip.study <- T
 
       if( skip.study ){
         HR <- c( NA, HR)
@@ -302,22 +204,22 @@ for (j in seq_along(selected.tumors)) {
           PV <- c(((summary(surv.fit))$coefficients)[,5] , PV)
       }
       }
+      # cin <-  c( my.c.index(binary.pred = tt$tmb, time = tt$time.os, censoring = tt$os)$Cindex.longato, cin)
     }
-    # Summary statistics:
+
      CHRs.os <- rbind( data.frame(TE = HR, seTE = SE , pv = PV, studlab = rev(studies), 
                               Tumor = selected.tumors[j], cutpoint = cutp),
                    CHRs.os)
-    # Next we perform meta + replicability analyses, for that we need at least 3 studies with valid HR and SE 
+     
     if ( sum(!is.na(HR)) < 2 ) next
     rem.studies <- (is.na(HR) | is.na(SE))
-    # performing meta-analysis using the summary statistics:
+     # performing meta-analysis using the summary statistics
     meta <- metagen( TE = HR[!rem.studies],
                  seTE = SE[!rem.studies] ,
                  studlab = rev(studies)[!rem.studies] ,
                  fixed = FALSE ,
                  random = TRUE ,
-                 control = list( maxiter = 10000 , stepadj=0.5 ) )
-    # ME cox PH model based on IPD. This might be removed from the paper. 
+                 control = list( maxiter = 10000 , stepadj=0.5 ) ) 
     if( j == 1){ # don't perform ME cox for all-cancer types data bc of dependent cohorts
       cox.mod.fit <- coxme.mod <- list(p=NA, beta=NA)
       coxme.c.index <- coxme.AIC <- NA
@@ -337,9 +239,11 @@ for (j in seq_along(selected.tumors)) {
                               number.studies = length(unique(study.dat.os$study)), AIC = coxme.AIC, c.index = coxme.c.index, 
                               model = 'One-stage' ) ) # one stage model is mixed-effects cox using IPD
     
-    # Replicability analysis next, left-sided alternative only.
+    # Replicability analysis next
     RMA.pvals.os <- rbind(RMA.C.results, RMA.pvals.os)
     if ( sum(!is.na(HR)) < 2 ) next
+
+    
     meta.rep.L <- tryCatch(metarep(x=meta,t = truncT,common.effect = ce, report.u.max = T, alternative = 'less'),
                             error = function(e) NULL)
     if( is.null( meta.rep.L )){
@@ -356,14 +260,24 @@ for (j in seq_along(selected.tumors)) {
                                           r_value_L = rvl,
                                           number.studies = meta$k), 
                                replica_analysis.os)
-
+     if((j==1)&(cutp==10)){
+       print('number of cohorts')
+       print(length(studies))
+       print('number of cohorts valid for analysis with c=10')
+       print(sum(!is.na( CHRs.os $TE)))
+       print('number of cohorts with pv<0.05 at c=10')
+       print(sum(CHRs.os$pv<0.05, na.rm = T))
+       
+     }
     }
   
 }
 
 
 ### Progression Free Survival (PFS), same like before so no comments added 
-replica_analysis.pfs <-  RMA.pvals.pfs <- CHRs.pfs <- NULL
+
+replica_analysis.pfs <-  RMA.pvals.pfs <- NULL
+CHRs.pfs <- NULL
 for (j in seq_along(selected.tumors)) {
   for (cutp in cutpoints){
     study.dat.pfs <- study.dat.all %>% 
@@ -373,12 +287,11 @@ for (j in seq_along(selected.tumors)) {
     if(nrow(study.dat.pfs)==0) next
     
     studies <- unique(study.dat.pfs$study) 
-    HR <- SE <- PV <-  NULL
+    HR <- SE <- PV <- cin <- NULL
     for ( site in studies ){
       skip.study <- F
       tt <- subset( study.dat.pfs, study == site) 
       if (sum(tt$pfs)<5) skip.study <- T
-      # if (sum(1-tt$pfs)<5) skip.study <- T
 
       if( skip.study ){
         HR <- c( NA, HR)
@@ -396,6 +309,8 @@ for (j in seq_along(selected.tumors)) {
         PV <- c(((summary(surv.fit))$coefficients)[,5] , PV)
       }
       }
+
+      # cin <-  c( my.c.index(binary.pred = tt$tmb, time = tt$time.os, censoring = tt$os)$Cindex.longato, cin)
     }
 
      CHRs.pfs <- rbind( data.frame(TE = HR, seTE = SE , pv = PV, studlab = rev(studies), 
@@ -458,123 +373,6 @@ for (j in seq_along(selected.tumors)) {
 }
 
 
-### Response to ICB (RR), same like before so no comments added 
-replica_analysis.rr <-  RMA.pvals.rr <- CHRs.rr <- NULL
-for (j in seq_along(selected.tumors)) {
-  for (cutp in cutpoints){
-    study.dat.rr <- study.dat.all %>% 
-      filter(Tumor == selected.tumors[j], !is.na(rr)) %>%
-      mutate(tmb = (tmb_cont >= cutp)*1)
-
-    if(nrow(study.dat.rr)==0) next
-    
-    studies <- unique(study.dat.rr$study) 
-    OR <- SE <- PV <-  event.e <- event.c <- n.e <- n.c <- NULL
-    for ( site in studies ){
-      skip.study <- F
-      tt <- subset( study.dat.rr, study == site) 
-      if (sum(tt$rr)<5) skip.study <- T
-      # if (sum(1-tt$rr)<5) skip.study <- T
-    
-
-      if( skip.study ){
-        OR <- c( NA, OR)
-        SE <- c( NA , SE)
-        PV <- c( NA , PV)
-        event.e <- c(NA, event.e)
-        event.c <- c(NA, event.c)
-        n.e <- c(NA, n.e)
-        n.c <- c(NA, n.c)
-      }else{
-        logistic.fit <- glm( tt$rr ~ tt$tmb , family=binomial( link="logit" )  )
-        tmp <- ((summary(logistic.fit))$coefficients)
-        if (nrow(tmp) < 2 ) tmp <- rbind(tmp,c(NA, 10^6, NA, NA))
-        if( tmp[2,2] > 10){
-        OR <- c(NA, OR)
-        SE <- c(NA, SE)
-        PV <- c(NA, PV)
-        event.e <- c(NA, event.e)
-        event.c <- c(NA, event.c)
-        n.e <- c(NA, n.e)
-        n.c <- c(NA, n.c)
-      }else{
-        OR <- c(tmp[2,1], OR)
-        SE <- c(tmp[2,2], SE)
-        PV <- c(tmp[2,4] , PV)
-        event.e <- c(sum(tt$rr[tt$tmb==1]), event.e)
-        event.c <- c(sum(tt$rr[tt$tmb==0]), event.c)
-        n.e <- c(sum(tt$tmb), n.e)
-        n.c <- c(sum(1-tt$tmb), n.c)
-      }
-      }
-    }
-
-     CHRs.rr <- rbind( data.frame(TE = OR, seTE = SE , pv = PV, studlab = rev(studies), 
-                              Tumor = selected.tumors[j], cutpoint = cutp), CHRs.rr)
-     
-    if ( sum(!is.na(OR)) < 2 ) next
-    rem.studies <- (is.na(OR) | is.na(SE))
-    
-    meta <- tryCatch(metabin(event.e[!rem.studies], 
-                             n.e[!rem.studies],
-                             event.c[!rem.studies],
-                             n.c[!rem.studies],
-                             sm = 'OR',random = T, common = F),error = function(e) NULL)
-    if(is.null(meta)){
-       RMA.C.results <- data.frame(pv =NA, effect = NA,
-                              Tumor = selected.tumors[j], cutpoint = cutp,
-                              number.studies = length(OR), AIC = NA, c.index = NA,
-                              model = 'Two-stage')
-    }else{
-         RMA.C.results <- data.frame(pv = meta$pval.random, effect = meta$zval.random,
-                              Tumor = selected.tumors[j], cutpoint = cutp,
-                              number.studies = meta$k, AIC = NA, c.index = NA,
-                              model = 'Two-stage')
-    }
-    ####### Mixed-effects logistic regression here if needed
-    #
-    #
-    #
-    #
-
-    # 
-    # RMA.C.results <- rbind(data.frame(pv = meta$pval.random, effect = meta$zval.random,
-    #                           Tumor = selected.tumors[j], cutpoint = cutp,
-    #                           number.studies = meta$k, AIC = NA, c.index = NA,
-    #                           model = 'Two-stage'),
-    #          data.frame(pv = coxme.mod$p, effect = coxme.mod$beta,
-    #                           Tumor = selected.tumors[j], cutpoint = cutp,
-    #                           number.studies = length(unique(study.dat.os$study)), AIC = coxme.AIC, c.index = coxme.c.index,
-    #                           model = 'One-stage' )
-    #          )
-    
-    RMA.pvals.rr <- rbind(RMA.C.results, RMA.pvals.rr)
-
-    
-    if ( sum(!is.na(OR)) < 2 ) next
-
-    # In ORR, we are interested in testing whether 
-    meta.rep.L <- tryCatch(metarep(x=meta,t = truncT,common.effect = ce, report.u.max = T, alternative = 'greater'),
-                            error = function(e) NULL)
-    if( is.null( meta.rep.L )){
-      uml <- NA
-      rvl <- NA
-    }else{
-      uml <- metarep::find_umax(x = meta, alternative = 'greater',t = truncT, common.effect = ce)$u_max
-      rvl <- meta.rep.L$r.value
-    }
-     replica_analysis.rr <- rbind( data.frame(Tumor = selected.tumors[j], 
-                                          cutpoint = cutp, 
-                                          u_max_L = uml,
-                                          r_value_L = rvl,
-                                          number.studies = ifelse(is.null(meta),NA,meta$k)), 
-                               replica_analysis.rr)
-    }
-  
-}
-
-
-
 
 PVs.OS.plot <- RMA.pvals.os %>% #filter(Tumor != 'All cancer types' ) %>%
   mutate(`Sign of estimated effect` = as.factor(I(effect<0))) %>%
@@ -604,42 +402,34 @@ ggplot(., aes(x = cutpoint, y = pv)) +
   theme(legend.position = 'bottom')+
   xlab('Cut-off') + ylab(NULL)
 
-```
 
-```{r }
 
-repmet.OS.plot <- CHRs.os %>% 
-  mutate(point.shape= (pv<0.05) ) %>%
- # mutate(point.color = (pv<0.05) ) %>%
-  filter(!is.na(pv)) %>%
-  filter(Tumor != 'All cancer types' ) %>% 
-    mutate(Measure='Center-specific log(HR)') %>%
-    ggplot(.) +
-    geom_hline(yintercept = 0,
-               color = 'black', alpha = 0.4, linetype = "dashed") +
-    geom_line(aes(x = cutpoint, y = TE, group=studlab, color=studlab)) + 
-    geom_point(size=1.5,aes(x = cutpoint,
-                            y = TE, 
-                            group=studlab,
-                            color=studlab, 
-                            shape=point.shape)) +
-  #  scale_color_manual(values = c("red", "black")) + 
-    scale_shape_manual(values=c(4, 16) , guide = "none")+
-    facet_grid(Tumor~Measure, scales = 'free')+
+AIC.OS.plot <- RMA.pvals.os %>% filter(model=='One-stage',Tumor != 'All cancer types' ) %>%
+    mutate(`Sign of estimated effect` = as.factor(I(effect<0))) %>%
+    mutate(`Sign of estimated effect` = recode(`Sign of estimated effect`, 'TRUE' = 'Negative  (decreased hazard)', 'FALSE'= 'Positive (increased hazard)'), Measure='AIC Integrated') %>%
+    ggplot(., aes(x = cutpoint, y = AIC)) +
+    geom_hline(yintercept = 0.05, color = 'red', alpha = 0.2) +
+    geom_line(aes(linetype=model)) + geom_point(size=1.5,aes(color = model, shape=model)) +
+    facet_grid(Tumor~Measure)+
     scale_x_continuous(breaks = 0:35)+
     theme(axis.text.x =  element_text(angle=90))+
-    xlab('Cut-off') + ylab(NULL) + 
-  theme_classic()+
-    labs(color="Study")
+    theme(legend.position = 'none')+
+    xlab('Cut-off') + ylab(NULL)
 
-repmet.OS.plot
+AIC.PFS.plot <- RMA.pvals.pfs %>% filter(model=='One-stage',Tumor != 'All cancer types' ) %>%
+    mutate(`Sign of estimated effect` = as.factor(I(effect<0))) %>%
+    mutate(`Sign of estimated effect` = recode(`Sign of estimated effect`, 'TRUE' = 'Negative  (decreased hazard)', 'FALSE'= 'Positive (increased hazard)'), Measure='AIC Integrated') %>%
+    ggplot(., aes(x = cutpoint, y = AIC)) +
+    geom_hline(yintercept = 0.05, color = 'red', alpha = 0.2) +
+    geom_line(aes(linetype=model)) + geom_point(size=1.5,aes(color = model, shape=model)) +
+    facet_grid(Tumor~Measure)+
+    scale_x_continuous(breaks = 0:35)+
+    theme(axis.text.x =  element_text(angle=90))+
+    theme(legend.position = 'none')+
+    xlab('Cut-off') + ylab(NULL)
 
-ggsave(here::here('outputs', 'center-specific-hr.png'))
-```
 
 
-
-```{r }
 
 PVs.PFS.plot <- RMA.pvals.pfs %>% #filter(Tumor != 'All cancer types') %>%
   mutate(`Sign of estimated effect` = as.factor(I(effect<0))) %>%
@@ -656,12 +446,36 @@ ggplot(., aes(x = cutpoint, y = pv)) +
   xlab('Cut-off') + ylab(NULL)
 
 
+Cind.PFS.plot <- RMA.pvals.pfs %>% filter(model=='One-stage',Tumor != 'All cancer types' ) %>%
+    mutate(`Sign of estimated effect` = as.factor(I(effect<0))) %>%
+    mutate(`Sign of estimated effect` = recode(`Sign of estimated effect`, 'TRUE' = 'Negative  (decreased hazard)', 'FALSE'= 'Positive (increased hazard)'), Measure='Average C-index') %>%
+    ggplot(., aes(x = cutpoint, y = c.index)) +
+    geom_line(aes(linetype=model)) + geom_point(size=1.5,aes(color = model, shape=model)) +
+    facet_grid(Tumor~Measure, scales = 'free')+
+    scale_x_continuous(breaks = 0:35)+
+    theme(axis.text.x =  element_text(angle=90))+
+    theme(legend.position = 'none')+
+    xlab('Cut-off') + ylab(NULL)
 
 
-repmet.PFS.plot <- CHRs.pfs %>% mutate(point.shape= (pv<0.05) ) %>%
+
+
+Cind.OS.plot <- RMA.pvals.os %>% filter(model=='One-stage',Tumor != 'All cancer types' ) %>%
+    mutate(`Sign of estimated effect` = as.factor(I(effect<0))) %>%
+    mutate(`Sign of estimated effect` = recode(`Sign of estimated effect`, 'TRUE' = 'Negative  (decreased hazard)', 'FALSE'= 'Positive (increased hazard)'), Measure='Average C-index') %>%
+    ggplot(., aes(x = cutpoint, y = c.index)) +
+    geom_line(aes(linetype=model)) + geom_point(size=1.5,aes(color = model, shape=model)) +
+    facet_grid(Tumor~Measure, scales = 'free')+
+    scale_x_continuous(breaks = 0:35)+
+    theme(axis.text.x =  element_text(angle=90))+
+    theme(legend.position = 'none')+
+    xlab('Cut-off') + ylab(NULL)
+
+
+repmet.OS.plot <- CHRs.os %>% mutate(point.shape= (pv<0.05) ) %>%
   filter(!is.na(pv)) %>%
   filter(Tumor != 'All cancer types' ) %>% 
-    mutate(Measure='Center-specific log(HR)') %>%
+    mutate(Measure='Center HR (colored), Replicability Quantification (black)') %>%
     ggplot(.) +
     geom_hline(yintercept = 0, color = 'red', alpha = 0.2) +
     geom_line(aes(x = cutpoint, y = TE, group=studlab, color=studlab)) + 
@@ -674,10 +488,24 @@ repmet.PFS.plot <- CHRs.pfs %>% mutate(point.shape= (pv<0.05) ) %>%
 
 
 
-HR.PFS.plot <- CHRs.pfs %>% mutate(point.shape= (pv<0.05) ) %>%
+HR.OS.plot <- CHRs.os %>% mutate(point.shape= (pv<0.05) ) %>%
   filter(!is.na(pv)) %>%
   filter(Tumor != 'All cancer types' ) %>% 
-    mutate(Measure='Center-specific log(HR)') %>%
+    mutate(Measure='Center HR (colored), Replicability Quantification (black)') %>%
+    ggplot(.) +
+    geom_hline(yintercept = 0, color = 'red', alpha = 0.2) +
+    geom_line(aes(x = cutpoint, y = TE, group=studlab, color=studlab)) + 
+    geom_point(size=1.5,aes(x = cutpoint, y = TE, group=studlab, color=studlab, shape=point.shape)) +
+    scale_shape_manual(values=c(1,16) , guide = "none")+
+    facet_grid(Tumor~Measure, scales = 'free')+
+    scale_x_continuous(breaks = 0:35)+
+    theme(axis.text.x =  element_text(angle=90))+
+    xlab('Cut-off') + ylab(NULL)
+
+Bladder.OS.plot <- CHRs.os %>% mutate(point.shape= (pv<0.05) ) %>%
+  filter(!is.na(pv)) %>%
+  filter(Tumor == 'Bladder' ) %>% 
+    mutate(Measure='Center HR (colored), Replicability Quantification (black)') %>%
     ggplot(.) +
     geom_hline(yintercept = 0, color = 'red', alpha = 0.2) +
     geom_line(aes(x = cutpoint, y = TE, group=studlab, color=studlab)) + 
@@ -689,84 +517,63 @@ HR.PFS.plot <- CHRs.pfs %>% mutate(point.shape= (pv<0.05) ) %>%
     xlab('Cut-off') + ylab(NULL)
 
 
-PVs.RR.plot <- RMA.pvals.rr %>% #filter(Tumor != 'All cancer types') %>%
+
+
+
+
+ggarrange(PVs.OS.plot2, Cind.OS.plot, AIC.OS.plot, repmet.OS.plot , ncol=4, nrow=1, common.legend = TRUE, legend="bottom")
+
+ggarrange(PVs.OS.plot, Cind.OS.plot, AIC.OS.plot, HR.OS.plot , ncol=4, nrow=1, common.legend = TRUE, legend="bottom")
+
+ggarrange(PVs.PFS.plot, Cind.PFS.plot, AIC.PFS.plot, ncol=3, nrow=1, common.legend = TRUE, legend="bottom")
+
+
+
+
+
+ tmp2 <- CHRs.os %>% rename('study'='studlab') %>%left_join(study.dat.all.samplesize) %>%
+   filter(!is.na(pv), cutpoint==10, Tumor!='All cancer types')
+ pv.bar.plot <- ggplot(tmp2,
+        aes(x=study, y=pv , fill=TE)) +
+  geom_hline(yintercept = 0.05, color = 'black', alpha=0.5)+
+  geom_col()+
+  facet_grid(Tumor~.)+
+   scale_fill_gradient(low = "blue", high = "white") +
+  ylab('P-value of TMB-H HR')+
+  xlab('Cohort name')+
+  theme(axis.text.x = element_text(angle = 90))
+
+ 
+recreat.REMA <- RMA.pvals.os %>% filter(Tumor == 'All cancer types' ) %>%
   mutate(`Sign of estimated effect` = as.factor(I(effect<0))) %>%
-  mutate(`Sign of estimated effect` = recode(`Sign of estimated effect`, 'TRUE' = 'Negative  (decreased hazard)', 'FALSE'= 'Positive (increased hazard)'), Measure='Overall effect p-value') %>%
+  mutate(`Sign of estimated effect` = recode(`Sign of estimated effect`, 'TRUE' = 'Negative  (decreased hazard)', 'FALSE'= 'Positive (increased hazard)'), Measure = 'Overall effect p-value via random-effects meta-analysis model') %>% 
 ggplot(., aes(x = cutpoint, y = pv)) +
   geom_hline(yintercept = 0.05, color = 'red', alpha = 0.2) +
   geom_line(aes(linetype=model)) + geom_point(size=1.5,aes(color = model, shape=model)) +
-  # facet_grid(Tumor~Measure)+
-      facet_wrap(vars(Tumor))+
+  facet_grid(Tumor~Measure)+
   scale_x_continuous(breaks = 0:35)+
   theme(axis.text.x =  element_text(angle=90))+
   scale_y_log10()+
-  theme(legend.position = 'bottom') +
+  theme(legend.position = 'none')+
   xlab('Cut-off') + ylab(NULL)
+ 
+ ggarrange(ggarrange(pv.bar.plot, TMB_boxplot,  ncol=2, nrow=1, common.legend = TRUE, legend="top"), 
+           recreat.REMA, ncol=1, heights =c(2,1))
 
-
-
-
-repmet.RR.plot <- CHRs.rr %>% mutate(point.shape= (pv<0.05) ) %>%
-  filter(!is.na(pv)) %>%
-  filter(Tumor != 'All cancer types' ) %>% 
-    mutate(Measure='Center-specific log(OR)') %>%
-    ggplot(.) +
-    geom_hline(yintercept = 0, color = 'red', alpha = 0.2) +
-    geom_line(aes(x = cutpoint, y = TE, group=studlab, color=studlab)) + 
-    geom_point(size=1.5,aes(x = cutpoint, y = TE, group=studlab, color=studlab, shape=point.shape)) +
-    scale_shape_manual(values=c(1,16) , guide = "none")+
-    facet_grid(Tumor~Measure, scales = 'free')+
-    scale_x_continuous(breaks = 0:35)+
-    theme(axis.text.x =  element_text(angle=90))+
-    xlab('Cut-off') + ylab(NULL)
-
-
-
-HR.RR.plot <- CHRs.rr %>% mutate(point.shape= (pv<0.05) ) %>%
-  filter(!is.na(pv)) %>%
-  filter(Tumor != 'All cancer types' ) %>% 
-    mutate(Measure='Center-specific log(OR)') %>%
-    ggplot(.) +
-    # geom_hline(yintercept = 0, color = 'red', alpha = 0.2) +
-    geom_line(aes(x = cutpoint, y = TE, group=studlab, color=studlab)) + 
-    geom_point(size=1.5,aes(x = cutpoint, y = TE, group=studlab, color=studlab, shape=point.shape)) +
-    scale_shape_manual(values=c(1,16) , guide = "none")+
-    facet_grid(Tumor~Measure, scales = 'free')+
-    scale_x_continuous(breaks = 0:35)+
-    theme(axis.text.x =  element_text(angle=90))+
-    xlab('Cut-off') + ylab(NULL)
-```
-
-## OS: center-specific estimated log(HR) & pvalues of RE meta-analysis 
-```{r  OS figure: MA pvalues + study HR, echo=F, message=F, warning=F}
-ggarrange(PVs.OS.plot2, repmet.OS.plot , nrow=1, common.legend = TRUE, legend="bottom")
-ggarrange(PVs.OS.plot, HR.OS.plot, nrow=1, common.legend = TRUE, legend="bottom")
-```
-
-## PFS: center-specific estimated log(HR) & pvalues of RE meta-analysis 
-
-```{r  PFS figure: MA pvalues + study HR, echo=F, message=F, warning=F}
-ggarrange(PVs.PFS.plot, HR.PFS.plot, nrow=1, common.legend = TRUE, legend="bottom")
-```
-
-## Response: center-specific estimated log(OR) & pvalues of RE meta-analysis 
-```{r  R figure: MA pvalues + study HR, echo=F, message=F, warning=F}
-ggarrange(PVs.RR.plot, HR.RR.plot, nrow=1, common.legend = TRUE, legend="bottom")
+ 
 
 ```
 
 
-### Next we plot the values of metrics $m$ and $u_{max}^{L}$ vs. the cut-off. 
-## OS: Replicability analysis metrics ($m$ and $u_{max}^L$ ) vs cutpoint
-```{r OS metric results, message=F, warning=F, paged.print=TRUE, echo=F}
+Next we plot the values of metrics $m$ and $u_{max}^{L}$ vs. the cut-off. 
+
+```{r metric results, message=F, warning=F, paged.print=TRUE}
 cutoff.data.os <- CHRs.os %>% left_join(replica_analysis.os) %>% # left_join(int.pvs) %>% left_join(RMA.pvals, by = c("Tumor", "cutpoint")) %>%
   # dplyr::select('Tumor':'number.studies') %>%
   filter(Tumor != 'All cancer types') %>% 
   group_by(Tumor, cutpoint ,u_max_L ,r_value_L , number.studies) %>%
   summarise(number.studies.total=n()) %>%
-  mutate(nsk = replace(number.studies, u_max_L == 0 , 2)) %>% 
-  mutate(m = ( u_max_L/number.studies + log(nsk/number.studies.total)  ) ) %>%
-  mutate(m = replace(m, u_max_L == 0 , NA)) %>% 
+  mutate(m = ( u_max_L/number.studies + log(number.studies/number.studies.total)  ) ) %>%
   pivot_longer(cols = c('m','u_max_L','number.studies' ), names_to = 'Metric', values_to = 'value')
 
 
@@ -784,20 +591,33 @@ ggplot(cutoff.data.os %>% subset(Metric=='m'), aes(x = cutpoint, y = value, colo
   ylab('u/J0 + log(J0/J)') +
    theme(axis.text.x =  element_text(angle=90))
 
-```
 
 
-## PFS: Replicability analysis metrics ($m$ and $u_{max}^L$ ) vs cutpoint
-```{r PFS metric results, message=F, warning=F, paged.print=TRUE, echo=F}
+combined.plot.os <- CHRs.os %>% left_join(RMA.pvals.os, by = c("Tumor", "cutpoint")) %>% 
+  mutate(`Significant HR` = (pv.x<0.1)) %>% 
+  filter(Tumor != 'All cancer types')
+
+
+ggplot(subset(combined.plot.os, (!is.na(pv.x)) )) +
+# ggplot(subset(combined.plot, (!is.na(pv.x))&(Tumor=='Melanoma') )) +
+  geom_abline(intercept = 0,slope = 0)+
+  geom_line( aes(x = cutpoint, y = TE , color = studlab)) +
+  geom_point( aes(x = cutpoint, y = TE , color = studlab, alpha = `Significant HR`)) +
+  scale_x_continuous(breaks = 0:35)+ 
+  facet_wrap(vars(Tumor), ncol=2, scales = 'free')  +
+  theme(legend.position = 'bottom')+
+  ylab('log(HR), OS')
+
+
+
 cutoff.data.pfs <- CHRs.pfs %>% left_join(replica_analysis.pfs) %>% # left_join(int.pvs) %>% left_join(RMA.pvals, by = c("Tumor", "cutpoint")) %>%
   # dplyr::select('Tumor':'number.studies') %>%
   filter(Tumor != 'All cancer types') %>% 
   group_by(Tumor, cutpoint ,u_max_L ,r_value_L , number.studies) %>%
   summarise(number.studies.total=n()) %>%
-  mutate(nsk = replace(number.studies, u_max_L == 0 , 2)) %>% 
-  mutate(m = ( u_max_L/number.studies + log(nsk/number.studies.total)  ) ) %>%
-  mutate(m = replace(m, u_max_L == 0 , NA)) %>% 
+  mutate(m = ( u_max_L/number.studies + log(number.studies/number.studies.total)  ) ) %>%
   pivot_longer(cols = c('m','u_max_L','number.studies' ), names_to = 'Metric', values_to = 'value')
+
 
 ggplot(cutoff.data.pfs %>% filter(!is.na(value)), aes(x = cutpoint, y = value, color = Metric)) +
   geom_line() + geom_point(size=0.5) +
@@ -812,57 +632,31 @@ ggplot(cutoff.data.pfs %>% filter(!is.na(value)) %>% subset(Metric=='m'), aes(x 
       # scale_x_continuous(breaks = 0:35)+
   ylab('u/J0 + log(J0/J)') +
    theme(axis.text.x =  element_text(angle=90))
+
+
+
+combined.plot.pfs <- CHRs.pfs %>% left_join(RMA.pvals.pfs, by = c("Tumor", "cutpoint")) %>% 
+  mutate(`Significant HR` = (pv.x<0.1)) %>% 
+  filter(Tumor != 'All cancer types')
+
+
+ggplot(subset(combined.plot.pfs, (!is.na(pv.x)) )) +
+# ggplot(subset(combined.plot, (!is.na(pv.x))&(Tumor=='Melanoma') )) +
+  geom_abline(intercept = 0,slope = 0)+
+  geom_line( aes(x = cutpoint, y = TE , color = studlab)) +
+  geom_point( aes(x = cutpoint, y = TE , color = studlab, alpha = `Significant HR`)) +
+  scale_x_continuous(breaks = 0:35)+ 
+  facet_wrap(vars(Tumor), ncol=2, scales = 'free')  +
+  theme(legend.position = 'bottom')+
+  ylab('log(HR), PFS')
 ```
 
 
-## Response: Replicability analysis metrics ($m$ and $u_{max}^L$ ) vs cutpoint
-```{r R metric results, message=F, warning=F, paged.print=TRUE, echo=F}
-cutoff.data.rr <- CHRs.rr %>% left_join(replica_analysis.rr) %>% 
-  filter(Tumor != 'All cancer types') %>% 
-  group_by(Tumor, cutpoint ,u_max_L ,r_value_L , number.studies) %>%
-  summarise(number.studies.total=n()) %>%
-  mutate(nsk = replace(number.studies, u_max_L == 0 , 2)) %>% 
-  mutate(m = ( u_max_L/number.studies + log(nsk/number.studies.total)  ) ) %>%
-  mutate(m = replace(m, u_max_L == 0 , NA)) %>% 
-  pivot_longer(cols = c('m','u_max_L','number.studies' ), names_to = 'Metric', values_to = 'value')
 
-ggplot(cutoff.data.rr %>% filter(!is.na(value)), aes(x = cutpoint, y = value, color = Metric)) +
-  geom_line() + geom_point(size=0.5) +
-    facet_grid(Metric~Tumor, scales = 'free')+
-      scale_x_continuous(breaks = 0:35)+ 
-   theme(axis.text.x =  element_text(angle=90))
-
-ggplot(cutoff.data.rr %>% filter(!is.na(value)) %>% subset(Metric=='m'), aes(x = cutpoint, y = value, color = Metric)) +
-  geom_line() + geom_point(size=0.5) +
-  # facet_wrap(vars(Tumor), scales = 'free', ncol=2)+
-    facet_wrap(vars(Tumor))+
-      # scale_x_continuous(breaks = 0:35)+
-  ylab('u/J0 + log(J0/J)') +
-   theme(axis.text.x =  element_text(angle=90))
-
-```
-
-```{r nominated cutoffs, message=F}
-
-cutoff.data.all <- cutoff.data.os %>% mutate(outcome = 'OS') %>%
-  rbind(., cutoff.data.pfs %>% mutate(outcome = 'PFS') ) %>%
-  rbind(., cutoff.data.rr %>% mutate(outcome = 'ORR') )
-
-cutoff.data.all %>% filter(Metric=='m') %>%
-  select(-c('nsk', 'Metric')) %>%
-  group_by(outcome, Tumor) %>% slice(which.max(value)) %>%
-  arrange(Tumor, outcome)  %>% 
-  select(Tumor, outcome, outcome, cutpoint, value, r_value_L) %>%
-  knitr::kable(.)
-
-```
-
-## OS: Forest plots of OS analyses using $c=10$.
+## Forest plots of cancer-type analyses using $c=10$.
 
 
-```{r OS forest plots , message=F, warning=F, paged.print=TRUE, echo=F}
-
-## if needed, edit the following to produce PFS and R
+```{r forest plots , message=F, warning=F, paged.print=TRUE}
 
 selected.tumors <- selected.tumors[-1]
 cutp <- 10
@@ -874,7 +668,7 @@ for (j in seq_along(selected.tumors)) {
       mutate(tmb = (tmb_cont >= cutp)*1)
 
     studies <- unique(study.dat$study) 
-    HR <- SE <- PV <-  NULL
+    HR <- SE <- PV <- cin <- NULL
     for ( site in studies ){
       tt <- subset( study.dat, study == site)
       skip.study <-  any(table(tt$tmb, tt$os)==0)
