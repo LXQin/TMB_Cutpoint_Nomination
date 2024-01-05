@@ -228,7 +228,7 @@ for (j in seq_along(selected.tumors)) {
         }else{
           x <- summary(surv.fit)
 
-          HR <- c(x$coefficients[, 'exp(coef)'], HR)
+          HR <- c(x$coefficients[, 'coef'], HR)
           SE <- c(((summary(surv.fit))$coefficients)[,3] , SE)
           PV <- c(((summary(surv.fit))$coefficients)[,5] , PV)
         }
@@ -269,7 +269,7 @@ for (j in seq_along(selected.tumors)) {
       coxme.AIC <- unname(extractAIC.coxme(cox.mod.fit)[1])
     }
 
-    RMA.C.results <- rbind(data.frame(pv = meta$pval.random, effect = meta$zval.random,
+    RMA.C.results <- rbind(data.frame(pv = meta$pval.random, effect = meta$TE.common,
                                       Tumor = selected.tumors[j], cutpoint = cutp,
                                       number.studies = meta$k, AIC = NA, c.index = NA,
                                       model = 'Two-stage'), # Two-stage model is meta-analysis of summary statistics
@@ -282,8 +282,9 @@ for (j in seq_along(selected.tumors)) {
 
     # replicability analysis next, left-sided alternative only.
     RMA.pvals.os <- rbind(RMA.C.results, RMA.pvals.os)
+
     if ( sum(!is.na(HR)) < 2 ) next
-    meta.rep.L <- tryCatch(metarep(x=meta,t = truncT,common.effect = ce, report.u.max = T, alternative = 'less'),
+    meta.rep.L <- tryCatch(metarep(x=meta,t = truncT, common.effect = ce, report.u.max = T, alternative = 'less'),
                            error = function(e) NULL)
     if( is.null( meta.rep.L )){
       uml <- NA
@@ -338,7 +339,7 @@ for (j in seq_along(selected.tumors)) {
           PV <- c(NA, PV)
         }else{
           x <- summary(surv.fit)
-          HR <- HR <- c(x$coefficients[, 'exp(coef)'], HR)
+          HR <- HR <- c(x$coefficients[, 'coef'], HR)
           SE <- c(((summary(surv.fit))$coefficients)[,3] , SE)
           PV <- c(((summary(surv.fit))$coefficients)[,5] , PV)
         }
@@ -370,7 +371,7 @@ for (j in seq_along(selected.tumors)) {
       coxme.AIC <- coxme.AIC <- unname(extractAIC.coxme(cox.mod.fit)[1])
     }
 
-    RMA.C.results <- rbind(data.frame(pv = meta$pval.random, effect = meta$zval.random,
+    RMA.C.results <- rbind(data.frame(pv = meta$pval.random, effect = meta$TE.common,
                                       Tumor = selected.tumors[j], cutpoint = cutp,
                                       number.studies = meta$k, AIC = NA, c.index = NA,
                                       model = 'Two-stage'),
