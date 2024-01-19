@@ -26,27 +26,44 @@ x_os <- x_os %>%
   mutate(point.sig = case_when(
     pv < 0.05 ~ "significant",
     pv >= 0.05 ~ "not significant")) %>%
-  mutate(point.size =
+  mutate(point.size.nonsig =
            case_when(
-             pv < 0.05 ~ scale(1/pv),
-             pv >= 0.05 ~ .3))
+             pv >= 0.05 ~ .3,
+             TRUE ~ 0)) %>%
+  mutate(point.size.sig =
+           case_when(
+             pv < 0.05 ~ 1/pv,
+             pv >= 0.05 ~ 0)) %>%
+  mutate(point.size.sig2 =
+           case_when(
+             pv < 0.05 ~ pv,
+             pv >= 0.05 ~ 0))
+
+
 
 #x_os <- bind_rows(CHRs.os, x_os)
 CHRs.os <- CHRs.os %>%
   mutate(point.sig = case_when(
     pv< 0.05 ~ "significant",
-    pv >= 0.05 ~ "not significant")) %>%
-  mutate(point.size =
+    pv >= 0.05 ~ "not significant"))%>%
+  mutate(point.size.nonsig =
            case_when(
-             pv < 0.05 ~ scale(1/pv),
              pv >= 0.05 ~ .3,
-             TRUE ~ NA_real_))
+             TRUE ~ 0)) %>%
+  mutate(point.size.sig =
+           case_when(
+             pv < 0.05 ~ 1/pv,
+             pv >= 0.05 ~ 0))%>%
+  mutate(point.size.sig2 =
+           case_when(
+             pv < 0.05 ~ pv,
+             pv >= 0.05 ~ 0))
 
-min_size <- .6
-max_size <- 1
+#min_size <- .6
+#max_size <- 1
 
-CHRs.os$point.size <- min_size + (max_size - min_size) * (CHRs.os$point.size - min(CHRs.os$point.size, na.rm = TRUE)) / (max(CHRs.os$point.size, na.rm = TRUE) - min(CHRs.os$point.size, na.rm = TRUE))
-x_os$point.size <- min_size + (max_size - min_size) * (x_os$point.size - min(x_os$point.size)) / (max(x_os$point.size) - min(x_os$point.size))
+#CHRs.os$point.size <- min_size + (max_size - min_size) * (CHRs.os$point.size - min(CHRs.os$point.size, na.rm = TRUE)) / (max(CHRs.os$point.size, na.rm = TRUE) - min(CHRs.os$point.size, na.rm = TRUE))
+#x_os$point.size <- min_size + (max_size - min_size) * (x_os$point.size - min(x_os$point.size)) / (max(x_os$point.size) - min(x_os$point.size))
 
 # Create Hazard Ratio Data
 CHRs.os_HR <- mutate(CHRs.os, TE = exp(TE) )%>%
@@ -102,7 +119,7 @@ repmet.OS.plot <-  CHRs.os_HR %>%
 
                  ), color = "black",
              fill = "grey16") +
-  scale_size_manual(values = c(1.8, 3)) +
+ # scale_size_manual(values = c(1.8, 3)) +
   scale_alpha_manual(values = c(.4, .8)) +
   scale_fill_discrete(guide = "none") +
   scale_shape_manual(values=c(22, 21))+
@@ -164,6 +181,7 @@ p_all <- (repmet.OS.plot +
   )
 
 
+p_all
 
 ggsave(p_all, width = 11, height = 8, filename = here::here("outputs", "os_2_panel_p.png"))
 
@@ -172,9 +190,20 @@ ggsave(p_all, width = 11, height = 8, filename = here::here("outputs", "os_2_pan
 # *2 Panel HRs Uni + HR Meta ---------------------------------------------------
 
 # ** HRs ---------------------------------------------------
-repmet.OS.plot <-  CHRs.os_HR %>%
+plot_os_hrs <-  CHRs.os_HR %>%
   filter(!is.na(pv)) %>%
-  filter(Tumor != 'All cancer types' ) %>%
+  filter(Tumor != 'All cancer types' )
+
+# breaks
+
+min_p <- min(plot_os_hrs$pv)
+1/min_p
+max(plot_os_hrs$point.size.sig[plot_os_hrs$point.size.sig >0 ])
+
+cut_p <- seq(from =  0.0005, to = .05, by = .008)
+cut_scale <- rev(1/cut_p)
+
+repmet.OS.plot <- plot_os_hrs %>%
   mutate(Measure='OS: Center-specific log(HR)') %>%
   ggplot(.) +
   geom_hline(yintercept = 1,
@@ -182,12 +211,22 @@ repmet.OS.plot <-  CHRs.os_HR %>%
   geom_line(aes(x = cutpoint,
                 y = TE, group=studlab,
                 color=studlab)) +
-  geom_point(aes(x = cutpoint,
+  geom_point(data = filter(plot_os_hrs, point.sig == "significant"),
+             aes(x = cutpoint,
                  y = TE,
                  fill = studlab,
                  shape = point.sig,
                  alpha = point.sig,
-                 size = point.size
+                 size = point.size.sig
+  ), color = "black") +
+
+  geom_point(data = filter(plot_os_hrs, point.sig == "not significant"),
+             aes(x = cutpoint,
+                 y = TE,
+                 fill = studlab,
+                 shape = point.sig,
+                 alpha = point.sig,
+                 size = point.size.nonsig
   ), color = "black") +
 
   facet_grid(rows = "Tumor") +
@@ -196,14 +235,14 @@ repmet.OS.plot <-  CHRs.os_HR %>%
   xlab('Cut-off') +
   ylab("Effect Estimate") +
 
- # scale_size_manual(values = c(2, 4)) +
+  scale_size_continuous(breaks = cut_scale, labels = rev(cut_p), range = c(.6, 6)) +
   scale_alpha_manual(values = c(.4, .8)) +
   scale_fill_discrete(guide = "none") +
   scale_shape_manual(values=c(22, 21))+
   theme_classic()+
   labs(color="Study", shape = "", linetype = "", size = "", alpha = "") +
 
-  theme(strip.text.y = element_blank()) +
+#  theme(strip.text.y = element_blank()) +
   ylim(0, 3)
 
 repmet.OS.plot
@@ -223,6 +262,7 @@ x_os <- x_os %>%
     TE > 1 ~ "HR > 1"
   ))
 
+x_os_HR$point.size
 os_meta_all <- x_os_HR %>%
   # line ---
   ggplot(aes(x = cutpoint, y = TE)) +
@@ -248,6 +288,8 @@ os_meta_all <- x_os_HR %>%
   scale_alpha_manual(values = c(.4, .8)) +
   scale_fill_discrete(guide = "none") +
   scale_shape_manual(values=c(22, 21))+
+  scale_size_continuous(breaks = c(0.6, 0.7, 0.8, 0.9, 1.0),
+                        labels = ) +
 
   labs(color="Study", shape = "", linetype = "", size = "", alpha = "") +
   theme(strip.text.y = element_blank()) +
@@ -279,6 +321,7 @@ p_all2 <- (repmet.OS.plot +
     caption = 'Points are sized by relative p-value magnitude.\n
     * HR (9) was truncated at 3'
   )
+p_all2
 
 
 ggsave(p_all2, width = 11, height = 8, filename = here::here("outputs", "os_2_panel_HRonly.png"))
@@ -451,7 +494,8 @@ library(patchwork)
 
 (repmet.RR.plot +
     repmet.OS.plot +
-    repmet.PFS.plot) +
+    repmet.PFS.plot)
+#+
 
-  plot_layout(guides = "collect")
+  #plot_layout(guides = "collect")
 

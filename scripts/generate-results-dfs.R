@@ -450,7 +450,7 @@ for (j in seq_along(selected.tumors)) {
           n.e <- c(NA, n.e)
           n.c <- c(NA, n.c)
         }else{
-          OR <- c(exp(tmp[2,1]), OR)
+          OR <- c(tmp[2,1], OR)
           SE <- c(tmp[2,2], SE)
           PV <- c(tmp[2,4] , PV)
           event.e <- c(sum(tt$rr[tt$tmb==1]), event.e)
@@ -478,7 +478,7 @@ for (j in seq_along(selected.tumors)) {
                                   number.studies = length(OR), AIC = NA, c.index = NA,
                                   model = 'Two-stage')
     }else{
-      RMA.C.results <- data.frame(pv = meta$pval.random, effect = meta$zval.random,
+      RMA.C.results <- data.frame(pv = meta$pval.random, effect = meta$TE.common,
                                   Tumor = selected.tumors[j], cutpoint = cutp,
                                   number.studies = meta$k, AIC = NA, c.index = NA,
                                   model = 'Two-stage')
