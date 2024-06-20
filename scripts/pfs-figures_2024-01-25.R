@@ -1,7 +1,7 @@
 library(tidyverse)
 library(patchwork)
 
-#source(here::here("scripts", "generate-results-dfs.R"))
+source(here::here("scripts", "generate-results-dfs.R"))
 
 # PFS ----------------------------------------------------------------------
 
@@ -104,6 +104,7 @@ cut_scale <- rev(1/cut_p)
 # ** Univariable HRs ---------------------------------------------------
 uni_data <- uni_hrs_pfs  %>%
   filter(Tumor %in% c('Lung', 'Melanoma'))
+
 meta_data <- meta_hrs_pfs %>%
   filter((Tumor != 'All cancer types' ))  %>%
   filter(Tumor %in% c('Lung', 'Melanoma'))

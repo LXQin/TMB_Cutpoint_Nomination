@@ -113,6 +113,7 @@ cut_scale <- rev(1/cut_p)
 uni_data <- uni_hrs_os
 meta_data <- meta_hrs_os %>%
   filter(Tumor != 'All cancer types' )
+
 meta_data_allcancers_os <- meta_hrs_os %>%
   filter(Tumor == 'All cancer types' ) %>%
   mutate(outcome = 'OS')
