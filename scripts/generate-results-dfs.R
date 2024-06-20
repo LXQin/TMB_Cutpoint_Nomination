@@ -14,6 +14,8 @@ study.dat.all <- NULL
 
 selected.tumors <- c('Melanoma', 'Lung', 'Kidney', 'Ureteral', 'Bladder')#,  'Other'
 
+pdf( here::here("outputs",'forestplots_at_10.pdf'), width = 9, height = 3.5)
+
 # Arranging the data of the selected tumors in a data frame
 for (j in seq_along(selected.tumors)){
   tum <- selected.tumors[j]
@@ -258,25 +260,10 @@ for (j in seq_along(selected.tumors)) {
 
     # ME cox PH model based on IPD. This might be removed from the paper.
 
-    # don't perform ME cox for all-cancer types data bc of dependent cohorts
-    if(j == 1){
-      cox.mod.fit <- coxme.mod <- list(p=NA, beta=NA)
-      coxme.c.index <- coxme.AIC <- NA
-    } else {
-      cox.mod.fit <- coxme(Surv(time.os, os) ~ tmb +  (1| study/tmb), data = study.dat.os %>% mutate(tmb = as.factor(tmb)))
-      coxme.c.index <- my.c.index.coxme(cox.mod.fit, my.data = study.dat.os %>% mutate(tmb = as.factor(tmb)) )$Cindex.tib
-      coxme.mod <- extract_coxme_table(cox.mod.fit)
-      coxme.AIC <- unname(extractAIC.coxme(cox.mod.fit)[1])
-    }
-
-    RMA.C.results <- rbind(data.frame(pv = meta$pval.random, effect = meta$TE.common,
+    RMA.C.results <- data.frame(pv = meta$pval.random, effect = meta$TE.common,
                                       Tumor = selected.tumors[j], cutpoint = cutp,
                                       number.studies = meta$k, AIC = NA, c.index = NA,
-                                      model = 'Two-stage'), # Two-stage model is meta-analysis of summary statistics
-                           data.frame(pv = coxme.mod$p, effect = coxme.mod$beta,
-                                      Tumor = selected.tumors[j], cutpoint = cutp,
-                                      number.studies = length(unique(study.dat.os$study)), AIC = coxme.AIC, c.index = coxme.c.index,
-                                      model = 'One-stage' ) ) # one stage model is mixed-effects cox using IPD
+                                      model = 'Two-stage')
 
     # * Replicability Analysis ----------------------------------
 
@@ -292,6 +279,14 @@ for (j in seq_along(selected.tumors)) {
     }else{
       uml <- metarep::find_umax(x = meta, alternative = 'less',t = truncT, common.effect = ce)$u_max
       rvl <- meta.rep.L$r.value
+      if((cutp==10)&(j>1)){
+        par(mar = c(0, 0, 0, 0))
+        plot(x = 0:6, y = 0:6, ann = F,bty = "n",type = "n",
+             xaxt = "n", yaxt = "n")
+        text(x = 3,y = 3,paste0( 'OS: ', selected.tumors[j]) )
+        forest(meta.rep.L)
+      }
+
     }
 
     replica_analysis.os <- rbind( data.frame(Tumor = selected.tumors[j],
@@ -361,24 +356,12 @@ for (j in seq_along(selected.tumors)) {
 
 
 
-    if( j == 1){
-      cox.mod.fit <- coxme.mod <- list(p=NA, beta=NA)
-      coxme.c.index <- coxme.AIC <- NA
-    }else{
-      cox.mod.fit <- coxme(Surv(time.pfs, pfs) ~ tmb +  (1| study/tmb), data = study.dat.pfs %>% mutate(tmb = as.factor(tmb)))
-      coxme.c.index <- my.c.index.coxme(cox.mod.fit, my.data = study.dat.pfs %>% mutate(tmb = as.factor(tmb)) )$Cindex.tib
-      coxme.mod <- extract_coxme_table(cox.mod.fit)
-      coxme.AIC <- coxme.AIC <- unname(extractAIC.coxme(cox.mod.fit)[1])
-    }
 
-    RMA.C.results <- rbind(data.frame(pv = meta$pval.random, effect = meta$TE.common,
+
+    RMA.C.results <- data.frame(pv = meta$pval.random, effect = meta$TE.common,
                                       Tumor = selected.tumors[j], cutpoint = cutp,
                                       number.studies = meta$k, AIC = NA, c.index = NA,
-                                      model = 'Two-stage'),
-                           data.frame(pv = coxme.mod$p, effect = coxme.mod$beta,
-                                      Tumor = selected.tumors[j], cutpoint = cutp,
-                                      number.studies = length(unique(study.dat.os$study)), AIC = coxme.AIC, c.index = coxme.c.index,
-                                      model = 'One-stage' ) )
+                                      model = 'Two-stage')
 
     RMA.pvals.pfs <- rbind(RMA.C.results, RMA.pvals.pfs)
 
@@ -394,6 +377,13 @@ for (j in seq_along(selected.tumors)) {
     }else{
       uml <- metarep::find_umax(x = meta, alternative = 'less',t = truncT, common.effect = ce)$u_max
       rvl <- meta.rep.L$r.value
+      if((cutp==10)&(j>1)){
+        par(mar = c(0, 0, 0, 0))
+        plot(x = 0:6, y = 0:6, ann = F,bty = "n",type = "n",
+             xaxt = "n", yaxt = "n")
+        text(x = 3,y = 3,paste0( 'PFS: ', selected.tumors[j]) )
+        forest(meta.rep.L)
+      }
     }
     replica_analysis.pfs <- rbind( data.frame(Tumor = selected.tumors[j],
                                               cutpoint = cutp,
@@ -467,11 +457,14 @@ for (j in seq_along(selected.tumors)) {
     if ( sum(!is.na(OR)) < 2 ) next
     rem.studies <- (is.na(OR) | is.na(SE))
 
-    meta <- tryCatch(metabin(event.e[!rem.studies],
-                             n.e[!rem.studies],
-                             event.c[!rem.studies],
-                             n.c[!rem.studies],
-                             sm = 'OR',random = T, common = F),error = function(e) NULL)
+    meta <- tryCatch(metabin(event.e = event.e[!rem.studies],
+                             n.e =n.e[!rem.studies],
+                             event.c =event.c[!rem.studies],
+                             n.c = n.c[!rem.studies],
+                             studlab = rev(studies)[!rem.studies],
+                             sm = 'OR',random = T, common = F,
+                             control = list( maxiter = 10000 , stepadj=0.5 )),
+                     error = function(e) NULL)
     if(is.null(meta)){
       RMA.C.results <- data.frame(pv =NA, effect = NA,
                                   Tumor = selected.tumors[j], cutpoint = cutp,
@@ -512,6 +505,13 @@ for (j in seq_along(selected.tumors)) {
     }else{
       uml <- metarep::find_umax(x = meta, alternative = 'greater',t = truncT, common.effect = ce)$u_max
       rvl <- meta.rep.L$r.value
+      if((cutp==10)&(j>1)){
+        par(mar = c(0, 0, 0, 0))
+        plot(x = 0:6, y = 0:6, ann = F,bty = "n",type = "n",
+             xaxt = "n", yaxt = "n")
+        text(x = 3,y = 3,paste0( 'ORR: ', selected.tumors[j]) )
+        forest(meta.rep.L)
+      }
     }
     replica_analysis.rr <- rbind( data.frame(Tumor = selected.tumors[j],
                                              cutpoint = cutp,
@@ -523,3 +523,4 @@ for (j in seq_along(selected.tumors)) {
 
 }
 
+dev.off()
