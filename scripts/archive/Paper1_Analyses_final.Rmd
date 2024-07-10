@@ -113,39 +113,39 @@ for (j in seq_along(selected.tumors)){
 ```
 
 ```{r }
-gm <- read_csv(here::here("raw-data", "Goodmans.csv"))
-
-gm <- gm %>%
-  mutate(Tumor = case_when(
-    str_detect(Histology, "Melanoma") ~ "Melanoma", 
-    str_detect(Histology, "Bladder", ) ~ "Bladder", 
-    str_detect(Histology, "RCC") ~ "Kidney", 
-    str_detect(Histology, "NSCLC") ~ "Lung", 
-    str_detect(Histology, "Urethral") ~ "Ureteral",
-    TRUE ~ NA_character_
-    
-  )) %>%
-  mutate(time.pfs = PFS, 
-         time.os = NA, 
-         os = NA) %>%
-  rename(tmb_cont = `Mutations per megabase`) %>%
-  mutate(
-    pfs = case_when(`Best response` == "PD" ~ 1, TRUE ~ 0), 
-    tmb_log10 = log10( tmb_cont + .5 ))%>%
-  mutate(study = "Goodman") %>%
-  mutate(tmb = case_when(
-    tmb_cont >= 10 ~ TRUE, 
-    tmb_cont < 10 ~ FALSE
-  )) %>%
-  mutate(rr = case_when(
-    `Best response` %in% c("CR", "PR") ~ 1, 
-    `Best response` %in% c("PD", "SD") ~ 0, 
-    TRUE ~ NA_real_
-  ))
-
-gm <- gm %>% select(names(study.dat.all), Histology)
-
-study.dat.all <- bind_rows(study.dat.all, gm)
+# gm <- read_csv(here::here("raw-data", "Goodmans.csv"))
+# 
+# gm <- gm %>%
+#   mutate(Tumor = case_when(
+#     str_detect(Histology, "Melanoma") ~ "Melanoma", 
+#     str_detect(Histology, "Bladder", ) ~ "Bladder", 
+#     str_detect(Histology, "RCC") ~ "Kidney", 
+#     str_detect(Histology, "NSCLC") ~ "Lung", 
+#     str_detect(Histology, "Urethral") ~ "Ureteral",
+#     TRUE ~ NA_character_
+#     
+#   )) %>%
+#   mutate(time.pfs = PFS, 
+#          time.os = NA, 
+#          os = NA) %>%
+#   rename(tmb_cont = `Mutations per megabase`) %>%
+#   mutate(
+#     pfs = case_when(`Best response` == "PD" ~ 1, TRUE ~ 0), 
+#     tmb_log10 = log10( tmb_cont + .5 ))%>%
+#   mutate(study = "Goodman") %>%
+#   mutate(tmb = case_when(
+#     tmb_cont >= 10 ~ TRUE, 
+#     tmb_cont < 10 ~ FALSE
+#   )) %>%
+#   mutate(rr = case_when(
+#     `Best response` %in% c("CR", "PR") ~ 1, 
+#     `Best response` %in% c("PD", "SD") ~ 0, 
+#     TRUE ~ NA_real_
+#   ))
+# 
+# gm <- gm %>% select(names(study.dat.all), Histology)
+# 
+# study.dat.all <- bind_rows(study.dat.all, gm)
 
 
 ```
@@ -170,8 +170,8 @@ write_csv(nums.table %>%
 ```{r}
 study.dat.all %>% select(tmb_cont, study) %>% 
   tbl_continuous(variable = tmb_cont)
-gm %>% select( tmb, Tumor) %>%
-  tbl_summary(by = Tumor)
+# gm %>% select( tmb, Tumor) %>%
+#   tbl_summary(by = Tumor)
 ```
 
 ```{r print table 1,  message=F, echo=FALSE, warning=F}
@@ -284,23 +284,23 @@ pl_data %>%
   rename("Study" = study) %>%
   ggplot() +
 # geom_hline(yintercept = log10(10), color = 'black', alpha=0.5)+
-  geom_violin(aes(x=n, y = tmb_cont + 1, fill=Study), width=16, alpha = .6) +
-   ylim(c(0, 10^3)) +
+  geom_violin(aes(x=n, y = tmb_cont + 1, fill=Study), width=35, alpha = .6) +
+   # ylim(c(0, 10^3)) +
 
-   scale_y_log10(breaks = trans_breaks("log10", function(x) 10^x),
-            labels = trans_format("log10", math_format(10^.x))
-            ) +
+   # scale_y_log10(breaks = trans_breaks("log10", function(x) 10^x),
+   #          labels = trans_format("log10", math_format(10^.x))
+   #          ) +
 
   facet_grid(Tumor~.) +
   # scale_y_log10() +
   # scale_x_log10() +
-  ylab('TMB (log 10 scale)')+
+  ylab('TMB')+
   
   xlab('Cohort Size')+
   theme(axis.text.x = element_text(angle = 90)) + 
   theme_bw()
 
-ggsave(here::here("outputs", "tmb-violin-fig-1.png"), height = 7, width = 8)
+ggsave(here::here("outputs", "tmb-violin-fig-1.pdf"), height = 7, width = 8)
 ```
 
 Next re-analyze the data via meta-analysis for $c=1,2,\dots,20$ where is the $90^{th}$ percentile of TMB in the combined data set. 

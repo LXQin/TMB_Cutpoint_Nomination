@@ -102,11 +102,9 @@ cut_scale <- rev(1/cut_p)
 
 
 # ** Univariable HRs ---------------------------------------------------
-uni_data <- uni_hrs_pfs  %>%
-  filter(Tumor %in% c('Lung', 'Melanoma'))
+uni_data <- uni_hrs_pfs  # %>% filter(Tumor %in% c('Lung', 'Melanoma')) # Uncomment for full-only panels
 meta_data <- meta_hrs_pfs %>%
-  filter((Tumor != 'All cancer types' ))  %>%
-  filter(Tumor %in% c('Lung', 'Melanoma'))
+  filter((Tumor != 'All cancer types' ))  # %>%  filter(Tumor %in% c('Lung', 'Melanoma')) # Uncomment for full-only panels
 
 meta_data_allcancers_pfs <- meta_hrs_pfs %>%
   filter((Tumor == 'All cancer types' )) %>%
@@ -285,4 +283,4 @@ ggsave(pfs_all, width = 14, height = 8, filename = here::here("outputs", "pfs_fu
 
 (rr_all_pfs <- gridExtra::grid.arrange(rr_all_notheme, pfs_all, ncol=2, widths=c(1,1.15)))
 
-ggsave(rr_all_pfs , width = 16, height = 8, filename = here::here("outputs", "pfsorr_fullonly_2_panel_HR_2024-01-25.pdf"))
+ggsave(rr_all_pfs , width = 16, height = 8, filename = here::here("outputs", "pfsorr_sparse_2_panel_HR_2024-01-25.pdf"))

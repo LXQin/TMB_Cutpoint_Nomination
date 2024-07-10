@@ -102,7 +102,8 @@ m_stats <- m_os2 %>%
   #   )) +
   labs(color= "Metric", shape = "") +
   facet_wrap(~Tumor, drop = TRUE) +
-  theme_classic() + ylab("M Statistic")
+  theme_classic() + ylab("M Statistic") +
+  ylim(c(0,0.8))
 
 m_stats
 

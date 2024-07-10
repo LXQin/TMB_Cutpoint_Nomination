@@ -109,11 +109,9 @@ cut_scale <- rev(1/cut_p)
 
 
 # ** Univariable ORs ---------------------------------------------------
-uni_data <- uni_hrs_rr %>%
-  filter(Tumor != 'Kidney' )
+uni_data <- uni_hrs_rr # %>% filter(Tumor != 'Kidney' ) # Uncomment for full-only panels
 meta_data <- meta_hrs_rr %>%
-  filter(Tumor != 'All cancer types' ) %>%
-  filter(Tumor != 'Kidney' )
+  filter(Tumor != 'All cancer types' ) # %>%  filter(Tumor != 'Kidney' ) # Uncomment for full-only panels
 
 meta_data_allcancers_orr <- meta_hrs_rr %>%
   filter(Tumor == 'All cancer types' ) %>%
