@@ -296,7 +296,7 @@ pl_data %>%
   # scale_x_log10() +
   ylab('TMB (log 10 scale)')+
   
-  xlab('Cohort Size')+
+  xlab('Sample Size')+
   theme(axis.text.x = element_text(angle = 90)) + 
   theme_bw()
 

@@ -1,0 +1,558 @@
+library(tidyverse)
+library(patchwork)
+library(ggh4x)
+library(scales)
+
+source(here::here("scripts", "generate-results-dfs.R"))
+
+
+# Remove Studies ----------------------------------------------------------
+
+# THIS HAS TOTALS TO CHECK OMITTED
+check_endpoint_totals <- study.dat.all %>%
+  filter(Tumor != "All cancer types") %>%
+  group_by(study, Tumor) %>%
+  summarise(
+    n = n(),
+    n_pfs = sum(!is.na(pfs)),
+    n_pfs_event = sum(pfs, na.rm = TRUE),
+    n_os = sum(!is.na(os)),
+    n_os_event = sum(os, na.rm = TRUE),
+    n_rr = sum(!is.na(rr)),
+    n_rr_event = sum(rr, na.rm = TRUE),
+
+  ) %>% arrange(Tumor)
+
+
+# Remove Studies < 20 data points -----------------------------------------
+
+
+pfs_remove <- check_endpoint_totals %>%
+  filter(n_pfs < 20) %>%
+  mutate(for_removal = paste0(study, "_", Tumor))
+
+os_remove <- check_endpoint_totals %>%
+  filter(n_os < 20) %>%
+  mutate(for_removal = paste0(study, "_", Tumor))
+
+rr_remove <- check_endpoint_totals %>%
+  filter(n_rr < 20) %>%
+  mutate(for_removal = paste0(study, "_", Tumor))
+
+
+# Prep Individual Studies Data -------------------------------------------------
+
+# * OS ---
+os_dat <- CHRs.os %>%
+  filter(Tumor != 'All cancer types') %>%
+  mutate(study_author = studlab) %>%
+  mutate(for_removal = paste0(study_author, "_", Tumor)) %>%
+  mutate(analysis = "Overall Survival (HR)")
+
+# Jung already removed
+check <- os_dat %>%
+  dplyr::filter(for_removal %in% os_remove$for_removal) %>%
+  dplyr::select(for_removal) %>% distinct()
+
+check
+
+os_dat <- os_dat %>%
+  dplyr::filter(!(for_removal %in% os_remove$for_removal))
+
+table(os_dat$study_author)
+table(os_dat$study_author, os_dat$Tumor)
+
+# * PFS ---
+pfs_dat <- CHRs.pfs %>%
+  filter(Tumor != 'All cancer types') %>%
+  mutate(study_author = studlab) %>%
+  mutate(for_removal = paste0(study_author, "_", Tumor)) %>%
+  mutate(analysis = "Progression-free Survival (HR)")
+
+check <- pfs_dat %>%
+  dplyr::filter(for_removal %in% pfs_remove$for_removal) %>%
+  dplyr::select(for_removal) %>% distinct()
+
+check
+
+pfs_dat <- pfs_dat %>%
+  dplyr::filter(!(for_removal %in% pfs_remove$for_removal))
+
+table(pfs_dat$study_author)
+table(pfs_dat$study_author, pfs_dat$Tumor)
+
+# * RR ---
+rr_dat <- CHRs.rr %>%
+  filter(Tumor != 'All cancer types') %>%
+  mutate(study_author = studlab) %>%
+  mutate(for_removal = paste0(study_author, "_", Tumor))%>%
+  mutate(analysis = "Clinical Benefit Rate (OR)")
+
+check <- rr_dat %>%
+  dplyr::filter(for_removal %in% rr_remove$for_removal) %>%
+  dplyr::select(for_removal) %>% distinct()
+
+check
+
+
+rr_dat <- rr_dat %>%
+  dplyr::filter(!(for_removal %in% rr_remove$for_removal))
+
+table(rr_dat$study_author)
+table(rr_dat$study_author, rr_dat$Tumor)
+
+
+# Bind All ----------------------------------------------------------------
+
+
+all <- os_dat %>%
+  bind_rows(pfs_dat) %>%
+  bind_rows(rr_dat)
+
+# Create plotting variables
+all <- all %>%
+  mutate(point.sig = case_when(
+    pv <= 0.05 ~ "significant",
+    pv > 0.05 ~ "not significant")) %>%
+  mutate(point.size.nonsig =
+           case_when(
+             pv > 0.05 ~ .5,
+             TRUE ~ 0)) %>%
+  mutate(point.size.sig =
+           case_when(
+             pv <= 0.05 ~ 1/pv,
+             pv > 0.05 ~ 0)) %>%
+
+  mutate(point.size.IJ =
+           case_when(
+             (pv <= 0.0001) ~ "p ≤ 0.0001",
+             (pv <= 0.001) ~ "0.0001 < p ≤ 0.001",
+             (pv <= 0.01) ~ "0.001 < p ≤ 0.01",
+             (pv <= 0.05) ~ "0.01 < p ≤ 0.05",
+             pv > 0.05 ~ "p > 0.05",
+             TRUE ~ NA_character_
+           )) %>%
+
+  # create HRs
+  mutate(TE = exp(TE)) %>%
+
+  #  large HR truncated
+  mutate(TE = case_when(
+    (analysis %in% c("Overall Survival (HR)", "Progression-free Survival (HR)") & TE > 3) ~ 3,
+    (analysis %in% c("Clinical Benefit Rate (OR)") & TE > 10) ~ 10,
+
+    TRUE ~ TE))
+
+# * Relevel -----------------------------------------------------------------
+
+
+all$Tumor <- fct_relevel(all$Tumor, "Melanoma",
+                         "Lung",
+                         "Bladder",
+                         "Ureteral",
+                         "Kidney")
+
+
+all <- all %>%
+  mutate(studlab = fct_recode(
+    studlab,
+    `Miao, D #1` = "Miao.1",
+    `Miao, D #2` = "Miao.2",
+    `Rizvi, NA` = "Rizvi.15",
+    `Rizvi, H` = "Rizvi.18",
+    `Van Allen` = "Van_Allen"
+  ))
+
+
+levels(all$studlab) <-
+
+  c("Samstein",
+    "Braun",
+    "Mariathasan",
+    "Miao, D #2",
+    "Liu",
+    "Van Allen",
+    "Riaz",
+    "Nathanson",
+    "Jung",
+    "Hugo",
+    "Miao, D #1",
+    "Rizvi, NA ",
+    "Rizvi, H",
+    "Snyder")
+#    "Roh")
+
+all$point.size.IJ <- fct_relevel(all$point.size.IJ,
+                                 "p ≤ 0.0001",
+                                 "0.0001 < p ≤ 0.001",
+                                 "0.001 < p ≤ 0.01",
+                                 "0.01 < p ≤ 0.05",
+                                 "p > 0.05")
+
+all$point.size.IJ <- fct_rev(all$point.size.IJ)
+
+
+# Prep Meta Data ----------------------------------------------------------
+
+
+os_dat <- RMA.pvals.os %>%
+  mutate(analysis = "Overall Survival (HR)")
+
+pfs_dat <- RMA.pvals.pfs %>%
+  mutate(analysis = "Progression-free Survival (HR)")
+
+rr_dat <- RMA.pvals.rr %>%
+  mutate(analysis = "Clinical Benefit Rate (OR)")
+
+all_m <- os_dat %>%
+  bind_rows(pfs_dat) %>%
+  bind_rows(rr_dat)
+
+
+all_m <- all_m %>%
+  filter(model=='Two-stage') %>%
+  dplyr::select(
+    TE = effect,
+    pv = pv,
+    Tumor = Tumor,
+    cutpoint = cutpoint,
+    analysis
+  ) %>%
+  mutate( studlab = "Overall",
+          seTE = NA) %>%
+
+  # significance
+  mutate(point.sig = case_when(
+    pv<= 0.05 ~ "significant",
+    pv > 0.05 ~ "not significant")) %>%
+  mutate(point.size.nonsig =
+           case_when(
+             pv > 0.05 ~ .5,
+             TRUE ~ 0)) %>%
+  mutate(point.size.sig =
+           case_when(
+             pv <= 0.05 ~ 1/pv,
+             pv > 0.05 ~ 0)) %>%
+
+
+  mutate(point.size.IJ =
+           case_when(
+             (pv <= 0.0001) ~ "p ≤ 0.0001",
+             (pv <= 0.001) ~ "0.0001 < p ≤ 0.001",
+             (pv <= 0.01) ~ "0.001 < p ≤ 0.01",
+             (pv <= 0.05) ~ "0.01 < p ≤ 0.05",
+             pv > 0.05 ~ "p > 0.05",
+             TRUE ~ NA_character_
+           )) %>%
+
+  # create HRs
+  mutate(TE = exp(TE)) %>%
+
+  #  large HR truncated
+  mutate(TE = case_when(
+    (analysis %in% c("Overall Survival (HR)", "Progression-free Survival (HR)") & TE > 3) ~ 3,
+    (analysis %in% c("Clinical Benefit Rate (OR)") & TE > 10) ~ 10,
+
+    TRUE ~ TE)) %>%
+  filter(Tumor != 'All cancer types')
+#%>%
+#  mutate(study_tumor = paste0(study, "_", Tumor))
+
+# all_m <- all_m %>%
+#   filter(!(study_tumor %in% remove_studies$study))
+
+
+
+
+# * Relevel -----------------------------------------------------------------
+
+
+all_m$Tumor <- fct_relevel(all_m$Tumor, "Melanoma",
+                         "Lung",
+                         "Bladder",
+                         "Ureteral",
+                         "Kidney")
+
+
+all_m$point.size.IJ <- fct_relevel(all_m$point.size.IJ,
+                                   "p ≤ 0.0001",
+                                   "0.0001 < p ≤ 0.001",
+                                   "0.001 < p ≤ 0.01",
+                                   "0.01 < p ≤ 0.05",
+                                   "p > 0.05")
+
+all_m$point.size.IJ <- fct_rev(all_m$point.size.IJ)
+
+
+all_m <- all_m %>%
+  mutate(studlab = fct_recode(
+    studlab,
+    `Miao, D #1` = "Miao.1",
+    `Miao, D #2` = "Miao.2",
+    `Rizvi, NA` = "Rizvi.15",
+    `Rizvi, H` = "Rizvi.18",
+    `Van Allen` = "Van_Allen"
+  ))
+
+
+
+
+# Combine All Data --------------------------------------------------------
+
+
+all_all <- all %>%
+  bind_rows(all_m)
+#
+# all_all <- all %>%
+#   left_join(all_m, by = c("Tumor", "cutpoint", "analysis"),suffix = c("", "_overall"))
+
+all_all <- all_all %>%
+  mutate(facet = case_when(
+    studlab == "Overall" ~ "Overall Effect",
+    TRUE ~ "Individual Study"
+  )) %>%
+  mutate(overall_point = case_when(
+    studlab == "Overall" ~ "Overall Effect",
+    TRUE ~ "Individual Study"
+  ))
+
+
+# Plot --------------------------------------------------------------------
+# Define the default ggplot2 color palette for discrete scales
+#l <- unique(all_all$studlab) %>% length()
+l = 15
+default_colors <- c(hue_pal()(l))
+
+# remove last color (Roh)
+default_colors <- default_colors[1:(length(default_colors)-1)]
+
+default_colors <- c(default_colors, "black")
+
+all_study_levels <- levels(all_all$studlab)
+
+# * PFS ----------------------------------------------------------------------
+
+
+dat <- all_all %>%
+  filter(analysis == "Progression-free Survival (HR)")
+
+dat$studlab <- fct_relevel(dat$studlab, all_study_levels)
+
+pfs <- ggplot(dat) +
+  geom_hline(yintercept = 1,
+             color = 'black', alpha = 0.3) +
+
+  geom_line(aes(x = cutpoint,
+                y = TE,
+                group=studlab,
+                color=studlab)) +
+
+  # point ---
+  geom_point(data = dat,
+             aes(x = cutpoint,
+                 fill = studlab,
+                 y = TE,
+                 shape = point.sig,
+                 alpha = point.size.IJ,
+                 size = point.size.IJ
+             ),
+             color = "black") +
+
+  scale_fill_manual(values = default_colors,
+                    guide = "none",
+                    na.translate=FALSE,
+                    drop = FALSE) +
+  scale_color_manual(values = default_colors,
+                    na.translate=FALSE,
+                    drop = FALSE) +
+  guides(alpha = "none") +
+
+  facet_grid(Tumor ~ facet,  drop = FALSE) +
+
+  scale_x_continuous(breaks = seq(from = 1, to = 20, by = 1)) +
+
+  xlab('TMB cutoff') +
+  ylab(NULL) +
+
+  scale_size_discrete(na.translate=FALSE, drop = FALSE, range = c(1, 3)) +
+  scale_alpha_manual(values = c(.4, .5, .8, .8, .8)) +
+  scale_shape_manual(values=c(1, 21), guide = "none") +
+
+
+
+  theme_bw(base_size = 12)+
+  theme(axis.text.x = element_text(angle=90, size = 8),
+        panel.grid.minor = element_blank(),
+    #    panel.grid = element_blank(),
+        strip.text.y = element_blank()) +
+  labs(color="Study", shape = "", linetype = "", size = "p-values", alpha = "") +
+  ylim(c(0, 4))  +
+  ggtitle("Progression-free Survival (HR)")
+
+
+pfs
+
+
+# * OS ----------------------------------------------------------------------
+
+
+dat <- all_all %>%
+  filter(analysis == "Overall Survival (HR)")
+
+dat$studlab <- fct_relevel(dat$studlab, all_study_levels)
+
+os <- ggplot(dat) +
+  geom_hline(yintercept = 1,
+             color = 'black', alpha = 0.3) +
+
+  geom_line(aes(x = cutpoint,
+                y = TE,
+                group=studlab,
+                color=studlab)) +
+
+# point ---
+geom_point(data = dat,
+           aes(x = cutpoint,
+               fill = studlab,
+               y = TE,
+               shape = point.sig,
+               alpha = point.size.IJ,
+               size = point.size.IJ
+           ),
+           color = "black") +
+
+  scale_fill_manual(values = default_colors,
+                    guide = "none",
+                    na.translate=FALSE,
+                    drop = FALSE) +
+  scale_color_manual(values = default_colors,
+                     # guide = "none",
+                     na.translate=FALSE,
+                     drop = FALSE) +
+  guides(alpha = "none") +
+
+  facet_grid(Tumor ~ facet,  drop = FALSE) +
+
+  scale_x_continuous(breaks = seq(from = 1, to = 20, by = 1)) +
+
+  xlab('TMB cutoff') +
+  ylab(NULL) +
+
+  scale_size_discrete(na.translate=FALSE, drop = FALSE, range = c(1, 3)) +
+
+  scale_alpha_manual(values = c(.4, .5, .8, .8, .8)) +
+  scale_shape_manual(values=c(1, 21), guide = "none") +
+
+
+
+  theme_bw(base_size = 12)+
+  theme(axis.text.x = element_text(angle=90, size = 8),
+        panel.grid.minor = element_blank(),
+       # panel.grid = element_blank(),
+        strip.text.y = element_blank())+
+  labs(color="Study", shape = "", linetype = "", size = "p-values", alpha = "") +
+  ylim(c(0, 4))  +
+
+  ylab("Estimate") +
+  ggtitle("Overall Survival (HR)")
+
+
+os
+
+
+
+
+# * CBR ----------------------------------------------------------------------
+
+
+dat <- all_all %>%
+  filter(analysis == "Clinical Benefit Rate (OR)" )
+
+dat$studlab <- fct_relevel(dat$studlab, all_study_levels)
+
+rr <- ggplot(dat) +
+  geom_hline(yintercept = 1,
+             color = 'black', alpha = 0.3) +
+
+  geom_line(aes(x = cutpoint,
+                y = TE,
+                group=studlab,
+                color=studlab)) +
+
+  # point ---
+  geom_point(data = dat,
+             aes(x = cutpoint,
+                 fill = studlab,
+                 y = TE,
+                 shape = point.sig,
+                 alpha = point.size.IJ,
+                 size = point.size.IJ
+             ),
+             color = "black") +
+
+  scale_fill_manual(values = default_colors,
+                    guide = "none",
+                    na.translate=FALSE,
+                    drop = FALSE) +
+  scale_color_manual(values = default_colors,
+                     # guide = "none",
+                     na.translate=FALSE,
+                     drop = FALSE) +
+  guides(alpha = "none") +
+
+  facet_grid(Tumor ~ facet,  drop = FALSE) +
+
+  scale_x_continuous(breaks = seq(from = 1, to = 20, by = 1)) +
+
+  xlab('TMB cutoff') +
+  ylab(NULL) +
+
+  scale_size_discrete(na.translate=FALSE, drop = FALSE, range = c(1, 3)) +
+
+  scale_alpha_manual(values = c(.4, .5, .8, .8, .8)) +
+  scale_shape_manual(values = c(1, 21), guide = "none") +
+
+
+  theme_bw(base_size = 12) +
+
+  theme(
+    #panel.grid = element_blank(),
+    panel.grid.minor = element_blank(),
+        axis.text.x = element_text(angle=90, size = 8)) +
+  labs(color="Study", shape = "", linetype = "", size = "p-values", alpha = "") +
+  ylim(c(0, 11))  +
+  ggtitle("Clinical Benefit Rate (OR)")
+#+
+#  theme(strip.text.y = element_blank())
+
+
+#rr
+
+
+
+# * Put With Individual Studies  --------------------------------------------------------------
+
+pl <- (os + pfs + rr +
+  plot_layout(nrow = 1,guides = 'collect'))
+
+
+
+ggsave(plot = pl, filename = here::here("outputs", "outputs_2024-07-10", "fig-2_6-panel-with-grid.png"),
+       height = 8.5, width = 17)
+
+
+
+pl <- (os + pfs + rr +
+         plot_layout(nrow = 1,guides = 'collect')) &
+  theme(
+
+    panel.grid = element_blank(),
+    axis.text.x = element_text(angle=90, size = 8))
+
+
+
+ggsave(here::here("outputs", "outputs_2024-07-10", "fig-2_6-panel-no-grid.png"),
+       height = 8.5, width = 17)
+
+
+

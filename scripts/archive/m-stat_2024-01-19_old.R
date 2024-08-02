@@ -46,7 +46,7 @@ m_os_table <- m_os %>%
 
 m_os_table
 
-write_csv(m_os_table, here::here("outputs", "os_m_stat_2024-01-19.csv"))
+#write_csv(m_os_table, here::here("outputs", "os_m_stat_2024-01-19.csv"))
 #
 # ggplot(cutoff.data.os, aes(x = cutpoint, y = value, color = Metric)) +
 #   geom_line() + geom_point(size=0.5) +
@@ -63,7 +63,7 @@ write_csv(m_os_table, here::here("outputs", "os_m_stat_2024-01-19.csv"))
 #   theme(axis.text.x =  element_text(angle=90))
 
 
-ggsave(m_stats, file = here::here("outputs", "os_m_stat.png"))
+#ggsave(m_stats, file = here::here("outputs", "os_m_stat.png"))
 
 
 
@@ -113,7 +113,7 @@ m_os_table <- m_os %>%
 
 m_os_table
 
-write_csv(m_os_table, here::here("outputs", "pfs_m_stat_2024-01-19.csv"))
+#write_csv(m_os_table, here::here("outputs", "pfs_m_stat_2024-01-19.csv"))
 
 # RR ----------------------------------------------------------------------
 
@@ -161,4 +161,4 @@ m_os_table <- m_os %>%
 
 m_os_table
 
-write_csv(m_os_table, here::here("outputs", "rr_m_stat_2024-01-19.csv"))
+#write_csv(m_os_table, here::here("outputs", "rr_m_stat_2024-01-19.csv"))

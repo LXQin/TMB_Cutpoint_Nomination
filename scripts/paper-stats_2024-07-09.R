@@ -1,0 +1,59 @@
+library(tidyverse)
+library(patchwork)
+library(ggh4x)
+
+source(here::here("scripts", "generate-results-dfs.R"))
+
+# THIS HAS TOTALS TO CHECK OMITTED
+check_endpoint_totals <- study.dat.all %>%
+  filter(Tumor != "All cancer types") %>%
+  group_by(study, Tumor) %>%
+  summarise(
+    n = n(),
+    n_pfs = sum(!is.na(pfs)),
+    n_pfs_event = sum(pfs, na.rm = TRUE),
+    n_os = sum(!is.na(os)),
+    n_os_event = sum(os, na.rm = TRUE),
+    n_rr = sum(!is.na(rr)),
+    n_rr_event = sum(rr, na.rm = TRUE),
+
+  ) %>% arrange(Tumor)
+
+check_endpoint_totals %>% flyCSV::flyCSV(
+
+)
+
+# checked these against excel
+pfs_n <- check_endpoint_totals %>%
+  dplyr::select(study, Tumor, n_pfs) %>%
+  filter(n_pfs > 0) %>%
+  filter(n_pfs > 19) %>%
+  unique() %>%
+  group_by(Tumor) %>%
+  summarise(n_studies_total = n())
+
+
+os_n <- check_endpoint_totals %>%
+  dplyr::select(study, Tumor, n_os) %>%
+  filter(n_os > 0) %>%
+  filter(n_os > 19) %>%
+  unique() %>%
+  group_by(Tumor) %>%
+  summarise(n_studies_total = n())
+
+rr_n <- check_endpoint_totals %>%
+  dplyr::select(study, Tumor, n_rr) %>%
+  filter(n_rr > 0) %>%
+  filter(n_rr > 19) %>%
+  unique() %>%
+  group_by(Tumor) %>%
+  summarise(n_studies_total = n())
+
+
+# study.dat.all.samplesize %>%
+#   group_by(study) %>%
+#   summarise(sum = sum(n)) %>% View()
+#
+# study.dat.all.samplesize %>%
+#   group_by(study, Tumor) %>%
+#   summarise(sum = sum(n)) %>% View()

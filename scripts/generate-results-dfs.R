@@ -9,8 +9,11 @@ source(file = here::here('scripts','interaction_estimation_simulations_functions
 # this chunk arranges the data in a long-form data frame
 study <- names(snv)
 tumors <- tab_TMB10 <- tab_TMB10_event <- data.summary <- NULL
-time_censor <- 36
+time_censor_os <- 36
+time_censor_pfs <- 24
 study.dat.all <- NULL
+#sample.size.lim <- 19
+sample.size.lim <- 20
 
 selected.tumors <- c('Melanoma', 'Lung', 'Kidney', 'Ureteral', 'Bladder')#,  'Other'
 
@@ -59,12 +62,12 @@ for (j in seq_along(selected.tumors)){
                        study.dat)
   }
 
-  # eventtime censoring at 36 months :
+  # eventtime censoring:
   study.dat <- study.dat %>%
-    mutate( os = replace(os, time.os > time_censor, 0),
-            pfs = replace(pfs, time.pfs > time_censor, 0)) %>%
-    mutate(time.os = replace(time.os, time.os > time_censor, time_censor),
-           time.pfs = replace(time.pfs, time.pfs > time_censor, time_censor))
+    mutate( os = replace(os, time.os > time_censor_os, 0),
+            pfs = replace(pfs, time.pfs > time_censor_pfs, 0)) %>%
+    mutate(time.os = replace(time.os, time.os > time_censor_os, time_censor_os),
+           time.pfs = replace(time.pfs, time.pfs > time_censor_pfs, time_censor_pfs))
 
   study.dat.all <- rbind(study.dat, study.dat.all)
 
@@ -156,10 +159,11 @@ nums.table <- rbind( tab_TMB10[colnames(tab_TMB10_event)] , tab_TMB10_event)
 
 # Sample sizes per tumor/study
 study.dat.all.samplesize <- study.dat.all %>%
+  filter(Tumor != 'All cancer types') %>%
   group_by(study, Tumor) %>%
   summarise(n=n()) # %>% mutate(n=n/355)
 
-
+# View(study.dat.all.samplesize %>% filter(n>19))
 
 # Meta-analysis -----------------------------------------------------------
 
@@ -195,7 +199,7 @@ for (j in seq_along(selected.tumors)) {
 
     study.dat.os <- study.dat.all %>%
       filter(Tumor == selected.tumors[j], !is.na(time.os), !is.na(os)) %>%
-      mutate(tmb = (tmb_cont >= cutp)*1)
+      mutate(tmb = (tmb_cont >= cutp)*1, tmb10 = (tmb_cont >= 10)*1)
 
     if(nrow(study.dat.os)==0) next
 
@@ -210,9 +214,13 @@ for (j in seq_along(selected.tumors)) {
       skip.study <- F
 
       tt <- subset( study.dat.os, study == site)
-
-      if (sum(tt$os)<5) skip.study <- T
-      # if (sum(1-tt$os)<5) skip.study <- T
+      # # New conditions:
+      if( nrow(tt)<sample.size.lim ) skip.study <- T
+      # if ( (sum(tt$tmb==0)<5)|(sum(tt$tmb==1)<5) ) skip.study <- T
+      # if (sum( (tt$os[tt$tmb10==1]) )<5) skip.study <- T
+      # if (sum( (tt$os[tt$tmb10==0]) )<5) skip.study <- T
+      # old condition:
+      # if (sum(tt$os)<5) skip.study <- T
 
       if( skip.study ){
         HR <- c( NA, HR)
@@ -222,8 +230,12 @@ for (j in seq_along(selected.tumors)) {
       }else{
 
         surv.fit <- coxph(Surv(time.os, os) ~ tmb , data = tt)
-
-        if( ((summary(surv.fit))$coefficients)[,3] > 10){
+        if( !is.na(((summary(surv.fit))$coefficients)[,3])){
+          tmp <- (((summary(surv.fit))$coefficients)[,3] > 10 )
+        }else{
+          tmp <- T
+        }
+        if( tmp ){
           HR <- c(NA, HR)
           SE <- c(NA, SE)
           PV <- c(NA, PV)
@@ -310,7 +322,7 @@ for (j in seq_along(selected.tumors)) {
   for (cutp in cutpoints){
     study.dat.pfs <- study.dat.all %>%
       filter(Tumor == selected.tumors[j], !is.na(time.pfs), !is.na(pfs)) %>%
-      mutate(tmb = (tmb_cont >= cutp)*1)
+      mutate(tmb = (tmb_cont >= cutp)*1, tmb10 = (tmb_cont >= 10)*1)
 
     if(nrow(study.dat.pfs)==0) next
 
@@ -319,7 +331,14 @@ for (j in seq_along(selected.tumors)) {
     for ( site in studies ){
       skip.study <- F
       tt <- subset( study.dat.pfs, study == site)
-      if (sum(tt$pfs)<5) skip.study <- T
+      # New conditions:
+      if( nrow(tt)<sample.size.lim ) skip.study <- T
+
+      # if ( (sum(tt$tmb==0)<5)|(sum(tt$tmb==1)<5) ) skip.study <- T
+      # if (sum( (tt$pfs[tt$tmb10==1]) )<5) skip.study <- T
+      # if (sum( (tt$pfs[tt$tmb10==0]) )<5) skip.study <- T
+      # old condition:
+      # if (sum(tt$pfs)<5) skip.study <- T
       # if (sum(1-tt$pfs)<5) skip.study <- T
 
       if( skip.study ){
@@ -328,7 +347,12 @@ for (j in seq_along(selected.tumors)) {
         PV <- c( NA , PV)
       }else{
         surv.fit <- coxph(Surv(time.pfs, pfs) ~ tmb , data = tt)
-        if( ((summary(surv.fit))$coefficients)[,3] > 10){
+        if( !is.na(((summary(surv.fit))$coefficients)[,3])){
+          tmp <- (((summary(surv.fit))$coefficients)[,3] > 10 )
+        }else{
+          tmp <- T
+        }
+        if( tmp ){
           HR <- c(NA, HR)
           SE <- c(NA, SE)
           PV <- c(NA, PV)
@@ -406,7 +430,7 @@ for (j in seq_along(selected.tumors)) {
   for (cutp in cutpoints){
     study.dat.rr <- study.dat.all %>%
       filter(Tumor == selected.tumors[j], !is.na(rr)) %>%
-      mutate(tmb = (tmb_cont >= cutp)*1)
+      mutate(tmb = (tmb_cont >= cutp)*1, tmb10 = (tmb_cont >= 10)*1)
 
     if(nrow(study.dat.rr)==0) next
 
@@ -415,7 +439,13 @@ for (j in seq_along(selected.tumors)) {
     for ( site in studies ){
       skip.study <- F
       tt <- subset( study.dat.rr, study == site)
-      if (sum(tt$rr)<5) skip.study <- T
+      # New conditions:
+      if( nrow(tt)<sample.size.lim ) skip.study <- T
+      # if ( (sum(tt$tmb==0)<5)|(sum(tt$tmb==1)<5) ) skip.study <- T
+      # if (sum( (tt$rr[tt$tmb==1]) )<5) skip.study <- T
+      # if (sum( (tt$rr[tt$tmb==0]) )<5) skip.study <- T
+      # old condition:
+      # if (sum(tt$rr)<5) skip.study <- T
       # if (sum(1-tt$rr)<5) skip.study <- T
 
 
@@ -429,9 +459,15 @@ for (j in seq_along(selected.tumors)) {
         n.c <- c(NA, n.c)
       }else{
         logistic.fit <- glm( tt$rr ~ tt$tmb , family=binomial( link="logit" )  )
-        tmp <- ((summary(logistic.fit))$coefficients)
-        if (nrow(tmp) < 2 ) tmp <- rbind(tmp,c(NA, 10^6, NA, NA))
-        if( tmp[2,2] > 10){
+        tmp2 <- ((summary(logistic.fit))$coefficients)
+        if (nrow(tmp2) < 2 ) tmp2 <- rbind(tmp2,c(NA, 10^6, NA, NA))
+
+        if( !any(is.na(tmp2[2,1:2])) ){
+          tmp <- (tmp2[2,2] > 10)
+        }else{
+          tmp <- T
+        }
+        if( tmp ){
           OR <- c(NA, OR)
           SE <- c(NA, SE)
           PV <- c(NA, PV)
@@ -440,9 +476,9 @@ for (j in seq_along(selected.tumors)) {
           n.e <- c(NA, n.e)
           n.c <- c(NA, n.c)
         }else{
-          OR <- c(tmp[2,1], OR)
-          SE <- c(tmp[2,2], SE)
-          PV <- c(tmp[2,4] , PV)
+          OR <- c(tmp2[2,1], OR)
+          SE <- c(tmp2[2,2], SE)
+          PV <- c(tmp2[2,4] , PV)
           event.e <- c(sum(tt$rr[tt$tmb==1]), event.e)
           event.c <- c(sum(tt$rr[tt$tmb==0]), event.c)
           n.e <- c(sum(tt$tmb), n.e)

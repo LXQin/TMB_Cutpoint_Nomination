@@ -111,17 +111,29 @@ cut_scale <- rev(1/cut_p)
 # ** Univariable ORs ---------------------------------------------------
 uni_data <- uni_hrs_rr %>%
   filter(Tumor != 'Kidney' )
-meta_data <- meta_hrs_rr %>%
-  filter(Tumor != 'All cancer types' ) %>%
-  filter(Tumor != 'Kidney' )
 
-meta_data_allcancers_orr <- meta_hrs_rr %>%
-  filter(Tumor == 'All cancer types' ) %>%
-  mutate(outcome = 'ORR')
+
+# meta_data <- meta_hrs_rr %>%
+#   filter(Tumor != 'All cancer types' ) %>%
+#   filter(Tumor != 'Kidney' )
+#
+# meta_data_allcancers_orr <- meta_hrs_rr %>%
+#   filter(Tumor == 'All cancer types' ) %>%
+#   mutate(outcome = 'ORR')
+
+uni_data$Tumor <- factor(uni_data$Tumor, levels = c( "Bladder",
+                                                     "Kidney",
+                                                     "Lung",
+                                                     "Melanoma","Ureteral") )
+# uni_data$Tumor <- fct_relevel(uni_data$Tumor, "Bladder",
+#                               "Kidney",
+#                               "Lung",
+#                               "Melanoma","Ureteral")
+
 
 uni_hrs_rr_plot <- uni_data %>%
   #  mutate(Measure='ORR: Center-specific log(OR)') %>%
-  mutate(analysis='Individual Study OR')  %>%
+  mutate(analysis='Response Rate (OR)')  %>%
 
   ggplot(.) +
   geom_hline(yintercept = 1,
@@ -169,7 +181,7 @@ uni_hrs_rr_plot <- uni_data %>%
   #                size = point.size.nonsig
   #            ), color = "black", show.legend = FALSE) +
 
-  facet_grid(Tumor~analysis) +
+  facet_grid(Tumor~analysis, drop = FALSE) +
 
   scale_x_continuous(breaks = 0:35) +
 
@@ -194,91 +206,3 @@ uni_hrs_rr_plot <- uni_data %>%
 uni_hrs_rr_plot
 
 
-
-
-# ** Meta Analysis ORs ---------------------------------------------------
-
-l <- levels(as.factor(uni_data$Tumor))
-meta_data$Tumor<- as.factor(meta_data$Tumor)
-ml <- levels(meta_data$Tumor)
-levels(meta_data$Tumor) <- c(ml, setdiff(l, ml))
-l
-
-
-meta_data$Tumor <- fct_relevel(meta_data$Tumor, "Bladder",
-                               "Kidney",
-                               "Lung",
-                               "Melanoma","Ureteral")
-
-meta_hrs_rr_plot <- meta_data %>%
-  mutate(analysis='Meta-Analysis Overall OR')  %>%
-
-  # line ---
-  ggplot(aes(x = cutpoint, y = TE)) +
-
-  geom_line(data = meta_data,
-            aes(x = cutpoint,
-                y = TE,
-                # linetype = "MA Random Effect"
-                ),
-            color = "black", size = 0.5, alpha = 0.8) +
-
-  # scale_linetype_manual(values = "dashed") +
-
-  # point ---
-  geom_point(data = filter(meta_data, point.sig == "not significant"),
-             aes(x = cutpoint,
-                 y = TE,
-                 shape = point.sig,
-                 alpha = point.sig,
-                 size = point.size.nonsig), color = "black",
-             fill = "grey16", size = 3) +
-
-  # point ---
-  geom_point(data = filter(meta_data, point.sig == "significant"),
-             aes(x = cutpoint,
-                 y = TE,
-                 shape = point.sig,
-                 alpha = point.sig,
-                 size = B^point.size.IJ), color = "black",
-             fill = "grey16") +
-
-  facet_grid(Tumor~analysis, drop=FALSE) +
-
-  scale_alpha_manual(values = c(.4, .8)) +
-  scale_fill_discrete(guide = "none") +
-  scale_shape_manual(values=c(8, 21)) +
-  scale_size_continuous(breaks = rev(B^point.size.IJ.breaks), labels = rev(point.size.IJ.labels),
-                         limits = range(rev(B^point.size.IJ.breaks))) +
-
-  labs(color="Study", shape = "", linetype = "", size = "p-values", alpha = "") +
-  ylim(0, 11) +
-
-  theme_classic() +
-  theme(strip.text.y = element_blank()) +
-  theme(legend.position = "none") +
-
-  ylab('OR') +
-  geom_hline(yintercept = 1, alpha = 0.3) +
-
-
-  scale_x_continuous(breaks = 0:35) +
-  xlab("Cutoff")
-
-meta_hrs_rr_plot
-
-#ggsave(rr_meta_p, file = here::here("outputs", "rr_meta_p.png"))
-
-
-
-# ** Join rr Plots -----------------------------------------------------------
-
-
-(rr_all <- gridExtra::grid.arrange( meta_hrs_rr_plot + theme(plot.margin = unit(c(0,0,0,0.5), "cm")),
-                                   uni_hrs_rr_plot + theme(plot.margin = unit(c(0,0,0,0), "cm")),
-                                   ncol = 2, widths = c(1,1.3) ) )
-
-
-ggsave(rr_all, width = 14, height = 8, filename = here::here("outputs", "ORR_fullonly_2_panel_HR_2024-01-25.pdf"))
-
-# do sparse and partial
