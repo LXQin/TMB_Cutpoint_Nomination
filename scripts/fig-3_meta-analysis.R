@@ -162,7 +162,7 @@ p <- all %>%
 
 
 ggsave(plot = p,
-       filename = here::here("outputs", "outputs_2024-07-10", "fig-3-rema.png"),
+       filename = here::here("outputs", folder, "fig-3-rema.png"),
        height = 5, width = 14)
 
 
@@ -171,7 +171,7 @@ p2 <- p+
         axis.text.x = element_text(angle=90, size = 10))
 
 ggsave(plot = p2,
-       filename = here::here("outputs", "outputs_2024-07-10", "fig-3-rema_no-grid.png"),
+       filename = here::here("outputs", folder, "fig-3-rema_no-grid.png"),
        height = 5, width = 14)
 
 

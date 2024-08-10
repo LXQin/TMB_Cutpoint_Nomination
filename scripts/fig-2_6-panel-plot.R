@@ -3,8 +3,7 @@ library(patchwork)
 library(ggh4x)
 library(scales)
 
-source(here::here("scripts", "generate-results-dfs.R"))
-
+load(here::here("data", "studies_ordered_by_n.RData"))
 
 # Remove Studies ----------------------------------------------------------
 
@@ -164,23 +163,27 @@ all <- all %>%
   ))
 
 
-levels(all$studlab) <-
+all$studlab <- factor(all$studlab, levels = studies_ordered_by_n)
 
-  c("Samstein",
-    "Braun",
-    "Mariathasan",
-    "Miao, D #2",
-    "Liu",
-    "Van Allen",
-    "Riaz",
-    "Nathanson",
-    "Jung",
-    "Hugo",
-    "Miao, D #1",
-    "Rizvi, NA ",
-    "Rizvi, H",
-    "Snyder")
-#    "Roh")
+
+
+# levels(all$studlab) <-
+#
+#   c("Samstein",
+#     "Braun",
+#     "Mariathasan",
+#     "Miao, D #2",
+#     "Liu",
+#     "Van Allen",
+#     "Riaz",
+#     "Nathanson",
+#     "Jung",
+#     "Hugo",
+#     "Miao, D #1",
+#     "Rizvi, NA ",
+#     "Rizvi, H",
+#     "Snyder")
+# #    "Roh")
 
 all$point.size.IJ <- fct_relevel(all$point.size.IJ,
                                  "p ≤ 0.0001",
@@ -284,15 +287,15 @@ all_m$point.size.IJ <- fct_relevel(all_m$point.size.IJ,
 all_m$point.size.IJ <- fct_rev(all_m$point.size.IJ)
 
 
-all_m <- all_m %>%
-  mutate(studlab = fct_recode(
-    studlab,
-    `Miao, D #1` = "Miao.1",
-    `Miao, D #2` = "Miao.2",
-    `Rizvi, NA` = "Rizvi.15",
-    `Rizvi, H` = "Rizvi.18",
-    `Van Allen` = "Van_Allen"
-  ))
+# all_m <- all_m %>%
+#   mutate(studlab = fct_recode(
+#     studlab,
+#     `Miao, D #1` = "Miao.1",
+#     `Miao, D #2` = "Miao.2",
+#     `Rizvi, NA` = "Rizvi.15",
+#     `Rizvi, H` = "Rizvi.18",
+#     `Van Allen` = "Van_Allen"
+#   ))
 
 
 
@@ -320,15 +323,23 @@ all_all <- all_all %>%
 # Plot --------------------------------------------------------------------
 # Define the default ggplot2 color palette for discrete scales
 #l <- unique(all_all$studlab) %>% length()
-l = 15
+
+l = length(studies_ordered_by_n)
 default_colors <- c(hue_pal()(l))
 
-# remove last color (Roh)
-default_colors <- default_colors[1:(length(default_colors)-1)]
+all_study_levels <- levels(as.factor(all_all$studlab))
+in_studies <- which(studies_ordered_by_n %in% all_all$studlab)
+which(!(studies_ordered_by_n %in% all_all$studlab))
+studies_sub <- studies_ordered_by_n[in_studies]
 
+studies_sub <- c(studies_sub, as.factor("Overall"))
+
+all_all$studlab<- factor(all_all$studlab, levels = studies_sub)
+
+default_colors <- default_colors[in_studies]
 default_colors <- c(default_colors, "black")
 
-all_study_levels <- levels(all_all$studlab)
+
 
 # * PFS ----------------------------------------------------------------------
 
@@ -336,17 +347,32 @@ all_study_levels <- levels(all_all$studlab)
 dat <- all_all %>%
   filter(analysis == "Progression-free Survival (HR)")
 
-dat$studlab <- fct_relevel(dat$studlab, all_study_levels)
+add <- studies_sub[!(studies_sub %in% names(table(dat$studlab)))]
+
+if(length(add) > 0) {
+  add_dat <- head(dat, length(add))
+
+  add_dat$studlab <- add
+  add_dat$TE <- NA_real_
+  add_dat$point.size.sig <- NA_real_
+  dat <- bind_rows(dat, add_dat)
+}
+
+#dat$studlab <- fct_relevel(dat$studlab, studies_sub)
 
 pfs <- ggplot(dat) +
-  geom_hline(yintercept = 1,
-             color = 'black', alpha = 0.3) +
+  # geom_hline(yintercept = 1,
+  #            color = 'black', alpha = 0.3) +
 
   geom_line(aes(x = cutpoint,
                 y = TE,
                 group=studlab,
                 color=studlab)) +
 
+  scale_color_manual(values = default_colors,
+                     na.translate=FALSE,
+                     drop = FALSE
+                   ) +
   # point ---
   geom_point(data = dat,
              aes(x = cutpoint,
@@ -362,9 +388,7 @@ pfs <- ggplot(dat) +
                     guide = "none",
                     na.translate=FALSE,
                     drop = FALSE) +
-  scale_color_manual(values = default_colors,
-                    na.translate=FALSE,
-                    drop = FALSE) +
+
   guides(alpha = "none") +
 
   facet_grid(Tumor ~ facet,  drop = FALSE) +
@@ -374,7 +398,10 @@ pfs <- ggplot(dat) +
   xlab('TMB cutoff') +
   ylab(NULL) +
 
-  scale_size_discrete(na.translate=FALSE, drop = FALSE, range = c(1, 3)) +
+  scale_size_discrete(
+    na.translate=FALSE,
+    drop = FALSE,
+    range = c(1, 3)) +
   scale_alpha_manual(values = c(.4, .5, .8, .8, .8)) +
   scale_shape_manual(values=c(1, 21), guide = "none") +
 
@@ -399,7 +426,18 @@ pfs
 dat <- all_all %>%
   filter(analysis == "Overall Survival (HR)")
 
-dat$studlab <- fct_relevel(dat$studlab, all_study_levels)
+add <- studies_sub[!(studies_sub %in% names(table(dat$studlab)))]
+
+if(length(add) > 0) {
+  add_dat <- head(dat, length(add))
+
+  add_dat$studlab <- add
+  add_dat$TE <- NA_real_
+  add_dat$point.size.sig <- NA_real_
+  dat <- bind_rows(dat, add_dat)
+}
+
+#dat$studlab <- fct_relevel(dat$studlab, studies_sub)
 
 os <- ggplot(dat) +
   geom_hline(yintercept = 1,
@@ -425,6 +463,7 @@ geom_point(data = dat,
                     guide = "none",
                     na.translate=FALSE,
                     drop = FALSE) +
+
   scale_color_manual(values = default_colors,
                      # guide = "none",
                      na.translate=FALSE,
@@ -468,7 +507,19 @@ os
 dat <- all_all %>%
   filter(analysis == "Clinical Benefit Rate (OR)" )
 
-dat$studlab <- fct_relevel(dat$studlab, all_study_levels)
+add <- studies_sub[!(studies_sub %in% names(table(dat$studlab)))]
+
+if(length(add) > 0) {
+  add_dat <- head(dat, length(add))
+
+  add_dat$studlab <- add
+  add_dat$TE <- NA_real_
+  add_dat$point.size.sig <- NA_real_
+  dat <- bind_rows(dat, add_dat)
+}
+
+#dat$studlab <- fct_relevel(dat$studlab, studies_sub)
+
 
 rr <- ggplot(dat) +
   geom_hline(yintercept = 1,
@@ -537,7 +588,9 @@ pl <- (os + pfs + rr +
 
 
 
-ggsave(plot = pl, filename = here::here("outputs", "outputs_2024-07-10", "fig-2_6-panel-with-grid.png"),
+ggsave(plot = pl, filename = here::here("outputs",
+                                        folder,
+                                        "fig-2_6-panel-with-grid.png"),
        height = 8.5, width = 17)
 
 
@@ -551,7 +604,9 @@ pl <- (os + pfs + rr +
 
 
 
-ggsave(here::here("outputs", "outputs_2024-07-10", "fig-2_6-panel-no-grid.png"),
+ggsave(here::here("outputs",
+                  folder,
+                  "fig-2_6-panel-no-grid.png"),
        height = 8.5, width = 17)
 
 

@@ -6,148 +6,18 @@ library(metarep)
 load(here::here("raw-data", "ICB_snv_filtered.RData"))
 source(file = here::here('scripts','interaction_estimation_simulations_functions_Karissa.R'))
 
-# this chunk arranges the data in a long-form data frame
-study <- names(snv)
-tumors <- tab_TMB10 <- tab_TMB10_event <- data.summary <- NULL
 time_censor_os <- 36
 time_censor_pfs <- 24
-study.dat.all <- NULL
-#sample.size.lim <- 19
 sample.size.lim <- 20
 
 selected.tumors <- c('Melanoma', 'Lung', 'Kidney', 'Ureteral', 'Bladder')#,  'Other'
-
 pdf( here::here("outputs",'forestplots_at_10.pdf'), width = 9, height = 3.5)
-
-# Arranging the data of the selected tumors in a data frame
-for (j in seq_along(selected.tumors)){
-  tum <- selected.tumors[j]
-  study.dat <- NULL
-  for (i in seq_along(study)){
-    # Use unclass(phenoData(snv[[i]])) to explore the data object phenoData(snv[[i]])
-    # extracting outcomes:
-    OS_study <- phenoData(snv[[i]])$os[ phenoData(snv[[i]])$primary ==tum ]
-    PFS_study <- phenoData(snv[[i]])$pfs[ phenoData(snv[[i]])$primary ==tum ]
-    RR_study <- phenoData(snv[[i]])$response[ phenoData(snv[[i]])$primary ==tum ] %>%
-      recode(., 'NR'='0', 'R'='1') %>% as.numeric(.)
-
-    # extracting time of event:
-    if(length(PFS_study)!=0){
-      time.pfs <- phenoData(snv[[i]])$t.pfs[ phenoData(snv[[i]])$primary == tum ]
-      tmb <- phenoData(snv[[i]])$nsTMB_perMb[ phenoData(snv[[i]])$primary == tum]
-      tmb_log10 = log10( tmb + .5 )
-    }else{
-      time.pfs <- NA
-    }
-
-    if(length(OS_study) != 0){
-      time.os <- phenoData(snv[[i]])$t.os[ phenoData(snv[[i]])$primary == tum ]
-      tmb <- phenoData(snv[[i]])$nsTMB_perMb[ phenoData(snv[[i]])$primary == tum]
-      tmb_log10 = log10( tmb + .5 )
-    }else{
-      time.os <- NA
-    }
-    if(length(RR_study)!=0){
-      tmb <- phenoData(snv[[i]])$nsTMB_perMb[ phenoData(snv[[i]])$primary == tum]
-      tmb_log10 = log10( tmb + .5 )
-    }
-    if( (length(OS_study)==0) & (length(PFS_study)==0)  & (length(RR_study)==0) ) next
-    # outcomes, tmb, eventimes in one data frame:
-    study.dat <- rbind(data.frame(study = rep(study[i], length(tmb)), Tumor = tum,
-                                  tmb = (tmb>=10), tmb_log10= tmb_log10,
-                                  tmb_cont = tmb,
-                                  os = OS_study, time.os = time.os,
-                                  pfs = PFS_study, time.pfs = time.pfs,
-                                  rr = RR_study),
-                       study.dat)
-  }
-
-  # eventtime censoring:
-  study.dat <- study.dat %>%
-    mutate( os = replace(os, time.os > time_censor_os, 0),
-            pfs = replace(pfs, time.pfs > time_censor_pfs, 0)) %>%
-    mutate(time.os = replace(time.os, time.os > time_censor_os, time_censor_os),
-           time.pfs = replace(time.pfs, time.pfs > time_censor_pfs, time_censor_pfs))
-
-  study.dat.all <- rbind(study.dat, study.dat.all)
-
-  # get prevalence of TMB > 10 per study, per tumor type
-  tab <- study.dat %>%
-    filter(!is.na(time.os)) %>%
-    group_by(Tumor, study) %>%
-    summarise(`% TMB>10` = round(mean(tmb)*100, digits = 1) , `Sample size` = n())
-
-  # get prevalence of TMB > 10 per tumor type
-  tab0 <- study.dat %>%
-    filter(!is.na(time.os)) %>%
-    group_by(Tumor) %>%
-    summarise(`% TMB>10` = round(mean(tmb)*100, digits = 1) , `Sample size` = n()) %>%
-    mutate(study = 'All studies')
-
-  # bind together
-  tab <- rbind(tab, tab0[colnames(tab)]) %>%
-    mutate(os=NA)
-
-  tab_TMB10 <- rbind(tab, tab_TMB10)
-
-  # get high TMB prev per censored vs not (per study, per cancer)
-  tab_event <- study.dat %>%
-    mutate(os = recode(os, '0'='Censored', '1' = 'Event')) %>%
-    filter(!is.na(time.os)) %>%
-    group_by(Tumor,study,os) %>%
-    summarise(`% TMB>10` = round(mean(tmb)*100, digits = 1) , `Sample size` = n())
-
-  tab0_event <- study.dat %>% mutate(os = recode(os, '0'='Censored', '1' = 'Event')) %>%
-    filter(!is.na(time.os)) %>%
-    group_by(Tumor,os) %>%
-    summarise(`% TMB>10` = round(mean(tmb)*100, digits = 1) , `Sample size` = n()) %>%
-    mutate(study = 'All studies')
-
-  tab_event <- rbind(tab_event, tab0_event[colnames(tab_event)])
-  tab_TMB10_event <- rbind(tab_event, tab_TMB10_event)
-}
-
-# Add Goodman ---------------------------------------------------
-# gm <- read_csv(here::here("raw-data", "Goodmans.csv"))
-#
-# gm <- gm %>%
-#   mutate(Tumor = case_when(
-#     str_detect(Histology, "Melanoma") ~ "Melanoma",
-#     str_detect(Histology, "Bladder", ) ~ "Bladder",
-#     str_detect(Histology, "RCC") ~ "Kidney",
-#     str_detect(Histology, "NSCLC") ~ "Lung",
-#     str_detect(Histology, "Urethral") ~ "Ureteral",
-#     TRUE ~ NA_character_
-#
-#   )) %>%
-#   mutate(time.pfs = PFS,
-#          time.os = NA,
-#          os = NA) %>%
-#   rename(tmb_cont = `Mutations per megabase`) %>%
-#   mutate(
-#     pfs = case_when(`Best response` == "PD" ~ 1, TRUE ~ 0),
-#     tmb_log10 = log10( tmb_cont + .5 ))%>%
-#   mutate(study = "Goodman") %>%
-#   mutate(tmb = case_when(
-#     tmb_cont >= 10 ~ TRUE,
-#     tmb_cont < 10 ~ FALSE
-#   )) %>%
-#   mutate(rr = case_when(
-#     `Best response` %in% c("CR", "PR") ~ 1,
-#     `Best response` %in% c("PD", "SD") ~ 0,
-#     TRUE ~ NA_real_
-#   ))
-#
-# gm <- gm %>% select(names(study.dat.all), Histology)
-#
-# study.dat.all <- bind_rows(study.dat.all, gm)
-
 
 
 # Generate Tables For Paper -----------------------------------------------
 
 # the following lines prodoce tables used in the manuscript
-nums.table <- rbind( tab_TMB10[colnames(tab_TMB10_event)] , tab_TMB10_event)
+# nums.table <- rbind( tab_TMB10[colnames(tab_TMB10_event)] , tab_TMB10_event)
 # nums.table <- replace_dups(nums.table, column = 'study')
 # nums.table <- replace_dups(nums.table, column = 'Tumor')
 
@@ -158,14 +28,13 @@ nums.table <- rbind( tab_TMB10[colnames(tab_TMB10_event)] , tab_TMB10_event)
 
 
 # Sample sizes per tumor/study
-study.dat.all.samplesize <- study.dat.all %>%
-  filter(Tumor != 'All cancer types') %>%
-  group_by(study, Tumor) %>%
-  summarise(n=n()) # %>% mutate(n=n/355)
+# study.dat.all.samplesize <- study.dat.all %>%
+#   filter(Tumor != 'All cancer types') %>%
+#   group_by(study, Tumor) %>%
+#   summarise(n=n()) # %>% mutate(n=n/355)
+#
+# # View(study.dat.all.samplesize %>% filter(n>19))
 
-# View(study.dat.all.samplesize %>% filter(n>19))
-
-# Meta-analysis -----------------------------------------------------------
 
 
 # Next re-analyze the data via meta-analysis for $c=1,2,\dots,20$
@@ -191,7 +60,7 @@ truncT <- 0.2
 # the variable "skip.study" is used in many occasions to set rules for discarding groups according to various rules of thumb
 selected.tumors <- c('All cancer types', selected.tumors)
 
-### Overall Survival (OS) analysis ------------------
+# Overall Survival (OS) analysis ------------------
 
 for (j in seq_along(selected.tumors)) {
 
@@ -326,6 +195,9 @@ for (j in seq_along(selected.tumors)) {
 
     if(nrow(study.dat.pfs)==0) next
 
+    # * Univariable Analysis --------------
+    # extracting summary statistics for each individual study:
+
     studies <- unique(study.dat.pfs$study)
     HR <- SE <- PV <-  NULL
     for ( site in studies ){
@@ -368,6 +240,7 @@ for (j in seq_along(selected.tumors)) {
     CHRs.pfs <- rbind( data.frame(TE = HR, seTE = SE , pv = PV, studlab = rev(studies),
                                   Tumor = selected.tumors[j], cutpoint = cutp), CHRs.pfs)
 
+    # * Meta Analysis ----------------------------------
     if ( sum(!is.na(HR)) < 2 ) next
     rem.studies <- (is.na(HR) | is.na(SE))
     meta <- metagen( TE = HR[!rem.studies],
@@ -381,6 +254,8 @@ for (j in seq_along(selected.tumors)) {
 
 
 
+
+    # * Replicability Analysis ----------------------------------
 
     RMA.C.results <- data.frame(pv = meta$pval.random, effect = meta$TE.common,
                                       Tumor = selected.tumors[j], cutpoint = cutp,

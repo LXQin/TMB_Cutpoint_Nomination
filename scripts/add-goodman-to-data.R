@@ -1,6 +1,10 @@
 library(tidyverse)
 library(patchwork)
 
+time_censor_os <- 36
+time_censor_pfs <- 24
+
+
 gm <- read_csv(here::here("raw-data", "Goodmans.csv"))
 
 gm <- gm %>%
@@ -18,6 +22,7 @@ gm <- gm %>%
          os = NA) %>%
   rename(tmb_cont = `Mutations per megabase`) %>%
   mutate(
+    # CHECK ENDPOINT DEFINITION
     pfs = case_when(`Best response` == "PD" ~ 1, TRUE ~ 0),
     tmb_log10 = log10( tmb_cont + .5 ))%>%
   mutate(study = "Goodman") %>%
@@ -31,14 +36,20 @@ gm <- gm %>%
     TRUE ~ NA_real_
   ))
 
+
 gm <- gm %>% dplyr::select(any_of(c(names(study.dat.all), "Histology")))
 
-# Filter out cancers not included in other data sets --------
-# table(gm$Histology, gm$Tumor, useNA ="always") %>%
-#   as.data.frame() %>%
-#   filter(Freq > 0 | is.na(Freq)) %>%
-#   View()
+# eventtime censoring:
+# all pfs events after 36 months
+gm <- gm %>%
+  mutate( pfs = replace(pfs, time.pfs > time_censor_pfs, 0)) %>%
+  mutate(time.pfs = replace(time.pfs, time.pfs > time_censor_pfs, time_censor_pfs))
+
 
 gm <- gm %>% filter(!is.na(Tumor))
+table(gm$Tumor)
+gm %>% group_by(Tumor) %>% count()
 
 study.dat.all <- bind_rows(study.dat.all, gm)
+
+

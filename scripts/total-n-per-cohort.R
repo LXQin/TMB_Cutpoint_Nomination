@@ -2,8 +2,6 @@ library(tidyverse)
 library(patchwork)
 library(ggh4x)
 
-source(here::here("scripts", "generate-results-dfs.R"))
-
 # THIS HAS TOTALS TO CHECK OMITTED
 check_endpoint_totals <- study.dat.all %>%
   filter(Tumor != "All cancer types") %>%
@@ -19,9 +17,11 @@ check_endpoint_totals <- study.dat.all %>%
 
   ) %>% arrange(Tumor)
 
-check_endpoint_totals %>% flyCSV::flyCSV(
-
-)
+check_endpoint_totals %>%
+  group_by(study) %>%
+  summarise(total_n = sum(n, na.rm = TRUE)) %>%
+  dplyr::select(study, total_n) %>%
+  distinct() %>% arrange(desc(total_n))
 
 # checked these against excel
 pfs_n <- check_endpoint_totals %>%
@@ -49,11 +49,27 @@ rr_n <- check_endpoint_totals %>%
   group_by(Tumor) %>%
   summarise(n_studies_total = n())
 
+studies_ordered_by_n <- check_endpoint_totals %>%
+  mutate(study = fct_recode(
+    study,
+    `Miao, D #1` = "Miao.1",
+    `Miao, D #2` = "Miao.2",
+    `Rizvi, NA` = "Rizvi.15",
+    `Rizvi, H` = "Rizvi.18",
+    `Van Allen` = "Van_Allen"
+  )) %>%
+  group_by(study) %>%
+  summarise(n_studies_total = sum(n)) %>%
+  arrange(desc(n_studies_total)) %>%
+  pull(study)
 
-# study.dat.all.samplesize %>%
-#   group_by(study) %>%
-#   summarise(sum = sum(n)) %>% View()
-#
-# study.dat.all.samplesize %>%
-#   group_by(study, Tumor) %>%
-#   summarise(sum = sum(n)) %>% View()
+save(studies_ordered_by_n, file = here::here("data", "studies_ordered_by_n.RData"))
+
+
+
+# TMB ---------------------------------------------------------------------
+study.dat.all %>% filter(Tumor != "All cancer types") %>%
+  dplyr::select(tmb_cont, Tumor) %>%
+  tbl_continuous(variable = tmb_cont)
+
+

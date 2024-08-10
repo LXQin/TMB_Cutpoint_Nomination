@@ -1,107 +1,12 @@
 library(ggpubr)
 library(scales)
 
-# load(here::here("raw-data", "ICB_snv_filtered.RData"))
-# source(file =
-#          here::here('scripts',
-#                     'interaction_estimation_simulations_functions_Karissa.R'))
 
-source(here::here("scripts", "generate-results-dfs.R"))
+load(here::here("data", "studies_ordered_by_n.RData"))
 
 # Prep Data ---------------------------------------------------------------
 
-# this chunk arranges the data in a long-form data frame
-
-# study <- names(snv)
-# tumors <- tab_TMB10 <- tab_TMB10_event <- data.summary <- NULL
-# time_censor <- 36
-# study.dat.all <- NULL
-#
-# selected.tumors <- c('Melanoma', 'Lung', 'Kidney', 'Ureteral', 'Bladder')#,  'Other'
-#
-# # Arranging the data of the selected tumors in a data frame
-# for (j in seq_along(selected.tumors)){
-#   tum <- selected.tumors[j]
-#   study.dat <- NULL
-#   for (i in seq_along(study)){
-#     # Use unclass(phenoData(snv[[i]])) to explore the data object phenoData(snv[[i]])
-#     # extracting outcomes:
-#     OS_study <- phenoData(snv[[i]])$os[ phenoData(snv[[i]])$primary ==tum ]
-#     PFS_study <- phenoData(snv[[i]])$pfs[ phenoData(snv[[i]])$primary ==tum ]
-#     RR_study <- phenoData(snv[[i]])$response[ phenoData(snv[[i]])$primary ==tum ] %>%
-#       recode(., 'NR'='0', 'R'='1') %>% as.numeric(.)
-#
-#     # extracting time of event:
-#     if(length(PFS_study)!=0){
-#       time.pfs <- phenoData(snv[[i]])$t.pfs[ phenoData(snv[[i]])$primary == tum ]
-#       tmb <- phenoData(snv[[i]])$nsTMB_perMb[ phenoData(snv[[i]])$primary == tum]
-#       tmb_log10 = log10( tmb + .5 )
-#     }else{
-#       time.pfs <- NA
-#     }
-#
-#     if(length(OS_study) != 0){
-#       time.os <- phenoData(snv[[i]])$t.os[ phenoData(snv[[i]])$primary == tum ]
-#       tmb <- phenoData(snv[[i]])$nsTMB_perMb[ phenoData(snv[[i]])$primary == tum]
-#       tmb_log10 = log10( tmb + .5 )
-#     }else{
-#       time.os <- NA
-#     }
-#     if(length(RR_study)!=0){
-#       tmb <- phenoData(snv[[i]])$nsTMB_perMb[ phenoData(snv[[i]])$primary == tum]
-#       tmb_log10 = log10( tmb + .5 )
-#     }
-#     if( (length(OS_study)==0) & (length(PFS_study)==0)  & (length(RR_study)==0) ) next
-#     # outcomes, tmb, eventimes in one data frame:
-#     study.dat <- rbind(data.frame(study = rep(study[i], length(tmb)), Tumor = tum,
-#                                   tmb = (tmb>=10), tmb_log10= tmb_log10,
-#                                   tmb_cont = tmb,
-#                                   os = OS_study, time.os = time.os,
-#                                   pfs = PFS_study, time.pfs = time.pfs,
-#                                   rr = RR_study),
-#                        study.dat)
-#   }
-#   # eventtime censoring at 36 months :
-#   study.dat <- study.dat %>%
-#     mutate( os = replace(os, time.os > time_censor, 0), pfs = replace(pfs, time.pfs > time_censor, 0)) %>%
-#     mutate(time.os = replace(time.os, time.os > time_censor, time_censor),
-#            time.pfs = replace(time.pfs, time.pfs > time_censor, time_censor))
-#
-#   study.dat.all <- rbind(study.dat, study.dat.all)
-#
-#   # Summary tables for the paper
-#   tab <- study.dat %>%
-#     filter(!is.na(time.os)) %>%
-#     group_by(Tumor,study) %>%
-#     summarise(`% TMB>10` = round(mean(tmb)*100, digits = 1) , `Sample size` = n())
-#   tab0 <- study.dat %>%
-#     filter(!is.na(time.os)) %>%
-#     group_by(Tumor) %>%
-#     summarise(`% TMB>10` = round(mean(tmb)*100, digits = 1) , `Sample size` = n()) %>% mutate(study = 'All studies')
-#   tab <- rbind(tab, tab0[colnames(tab)]) %>% mutate(os=NA)
-#   tab_TMB10 <- rbind(tab, tab_TMB10)
-#
-#   tab_event <- study.dat %>% mutate(os = recode(os, '0'='Censored', '1' = 'Event')) %>%
-#     filter(!is.na(time.os)) %>%
-#     group_by(Tumor,study,os) %>%
-#     summarise(`% TMB>10` = round(mean(tmb)*100, digits = 1) , `Sample size` = n())
-#   tab0_event <- study.dat %>% mutate(os = recode(os, '0'='Censored', '1' = 'Event')) %>%
-#     filter(!is.na(time.os)) %>%
-#     group_by(Tumor,os) %>%
-#     summarise(`% TMB>10` = round(mean(tmb)*100, digits = 1) , `Sample size` = n()) %>% mutate(study = 'All studies')
-#   tab_event <- rbind(tab_event, tab0_event[colnames(tab_event)])
-#   tab_TMB10_event <- rbind(tab_event, tab_TMB10_event)
-# }
-
-# Add Goodman ---------------------------------------------------
-
-#source(here::here("scripts", "add-goodman-to-data.R"))
-
-
 # -------------------------------------------------------------------------
-
-
-
 
 # TMB ranges per tumor/study:
 study.dat.all %>% mutate(tmb_cont = as.numeric(tmb_cont)) %>%
@@ -144,6 +49,9 @@ pl_data_2 <- pl_data %>%
     `Van Allen` = "Van_Allen"
   ))
 
+levels(pl_data_2$study) <-  studies_ordered_by_n
+
+
 # relevel tumor type
 pl_data_2$Tumor <- fct_relevel(pl_data_2$Tumor, "Melanoma",
                          "Lung",
@@ -151,14 +59,7 @@ pl_data_2$Tumor <- fct_relevel(pl_data_2$Tumor, "Melanoma",
                          "Ureteral",
                          "Kidney")
 
-c <- pl_data_2 %>%
-  dplyr::select(study, n) %>%
-  distinct() %>%
-  group_by(study) %>%
-  summarise(n_total = sum(n))%>%
-  arrange(desc(n_total))
 
-levels(pl_data_2$study) <-  c$study
 
 
 # Plot --------------------------------------------------------------------
@@ -214,7 +115,8 @@ pl_data_2 %>%
 
 
 
-ggsave(here::here("outputs", "outputs_2024-07-10",  "fig-1-tmb-boxplot-log.png"),
+ggsave(here::here("outputs", folder,
+                  "fig-1-tmb-boxplot-log.png"),
        height = 7, width = 9)
 
 
@@ -240,9 +142,13 @@ p <- pl_data_2 %>%
   theme(panel.grid.minor = element_blank(),
         axis.text.x = element_text(angle = 90))
 
+ggsave(here::here("outputs", folder,
+                  "fig-1-tmb-boxplot.png"),
+       height = 7, width = 9)
 
 ggsave(plot = p,
-       filename = here::here("outputs", "outputs_2024-07-10", "fig-1-tmb-boxplot.png"),
+       filename = here::here("outputs", folder,
+                             "fig-1-tmb-boxplot.png"),
        height = 10, width = 9)
 
 p2 <- p +
@@ -250,7 +156,9 @@ p2 <- p +
         axis.text.x = element_text(angle = 90))
 
 ggsave(plot = p2,
-       filename = here::here("outputs", "outputs_2024-07-10", "fig-1-tmb-boxplot_no-grid.png"),
+       filename = here::here("outputs",
+                             folder,
+                             "fig-1-tmb-boxplot_no-grid.png"),
        height = 10, width = 9)
 
 

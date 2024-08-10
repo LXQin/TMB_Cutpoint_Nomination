@@ -2,8 +2,8 @@ library(ggrepel)
 library(ggtext)
 library(tidyverse)
 
-source(here::here("scripts", "generate-results-dfs.R"))
-source(here::here("scripts", "paper-stats_2024-07-09.R"))
+# source(here::here("scripts", "generate-results-dfs.R"))
+# source(here::here("scripts", "paper-stats_2024-07-09.R"))
 
 # `number.studies` is from `generate-results-df.R` and is the number of studies that result from `metagen()` as `k`
 
@@ -181,9 +181,9 @@ max_val <- m_dat %>%
   slice_max(m, with_ties = TRUE)  %>%
   slice_max(cutpoint) %>%
   mutate(max_cut = cutpoint) %>%
-  mutate(max_label = paste0("atop('c = ", max_cut, "', ",
-                            "atop(u[adj] ( ", max_cut," ) ==", " ", round(m, 2), ", ",
-                            "r^{frac(", u_max_L, ",", n_included_studies_at_cutpoint, ")} == ", round(r_value_L, 4), ") )" )) %>%
+  mutate(max_label = paste0("bold(atop(tilde(c) == ", max_cut, ", ",
+                            "atop(u[adj] ( ", max_cut," )==", " ", round(m, 2), ", ",
+                            "r^{frac(", u_max_L, ",", n_included_studies_at_cutpoint, ")} == ", round(r_value_L, 4), ") ))" )) %>%
 
   mutate(max_label = case_when(is.na(m) ~ NA_character_,
                                TRUE ~ max_label)) %>%
@@ -199,7 +199,10 @@ m_stat_figure <- m_dat %>%
   )) %>%
   mutate(max_label =
            case_when(
-             endpoint == "Progression-free Survival (HR)" ~ NA_character_,
+             endpoint == "Progression-free Survival (HR)" &
+               Tumor %in% c("Lung",
+                            "Melanoma",
+                            "Bladder", "Ureteral", "Kidney") ~ NA_character_,
              endpoint == "Clinical Benefit Rate (OR)"  &
                Tumor %in% c("Bladder", "Ureteral", "Kidney") ~ NA_character_,
              endpoint == "Overall Survival (HR)"  &
@@ -224,32 +227,39 @@ m <- m_stat_figure %>%
   geom_point(size=1.5, color = "navy", fill = "navy") +
   # facet_wrap(vars(Tumor), scales = 'free', ncol=2)+
 
-  ggrepel::geom_text_repel(data = filter(m_stat_figure, !is.na(max_label)),
+  ggrepel::geom_label_repel(data = filter(m_stat_figure, !is.na(max_label)),
                            aes(label = max_label),
                            arrow = arrow(length = unit(0.02, "npc")),
                            min.segment.length = 0,
-                           force_pull = 0,
-                           nudge_y = .2,
-                         max.overlaps = Inf,
-                         force = 3,
+                           force_pull = -.5,
+                           nudge_y = .29,
+                          max.overlaps = Inf,
+                            force = 3,
                            point.padding = 1,
                            box.padding = 1,
-                           nudge_x = 2, size = 5,
+                           nudge_x = 2,
+
+                         size = 8,
+                         alpha = .7,
                          #  label.padding = ,
                            parse = TRUE
   ) +
+  coord_cartesian(clip = "off") +
   facet_grid(Tumor ~ endpoint, drop = FALSE) +
 
-  ylab("Replicability Metric Score") +
+  ylab(bquote("Replicability Metric u("~tilde(c)~")")) +
   xlab("TMB cutoff") +
   #  ylab(expression(u[adj]-statistic)) +
-  theme_bw(base_size = 18) +
+  theme_bw(base_size = 20) +
   theme(axis.text.x =  element_text(angle=90)) +
-  ylim(c(-.1, 1)) +
+  ylim(c(-.1, 1.5)) +
+  scale_y_continuous(breaks = c(0, .2, .4, .6, .8, 1.0)) +
 
   # cannot be established --
   geom_rect(data = filter(tp, endpoint == 'Progression-free Survival (HR)',
-                          Tumor %in% c( "Melanoma", "Lung")),
+                          Tumor %in% c(
+                            "Melanoma",
+                            "Lung")),
             fill = "skyblue", xmin = -Inf,xmax = Inf,
             ymin = -Inf,ymax = Inf,alpha = 0.2) +
 
@@ -281,22 +291,22 @@ m <- m_stat_figure %>%
 #  theme(panel.border = element_rect(color="black", fill=NA, linewidth = .5))
 
 
-
+m
 ggsave(plot = m,
-       filename = here::here("outputs", "outputs_2024-07-10", "fig-4_replicability_v2.png"),
-       height =12, width = 10.5)
+       filename = here::here("outputs", folder, "fig-4_replicability_v2.png"),
+       height =15, width = 11)
 
 m2 <- m +
   theme(panel.grid = element_blank(),
         axis.text.x = element_text(size=12))
 
 ggsave(plot = m2,
-       filename = here::here("outputs", "outputs_2024-07-10", "fig-4_replicability_no-grid.png"),
-       height =12, width = 10.5)
+       filename = here::here("outputs", folder, "fig-4_replicability_no-grid.png"),
+       height =15, width = 11)
 
 
 
 # Write Results Data to CSV -----------------------------------------------
 
-write_csv(m_dat, here::here("data", "replicability-results.csv"))
+write_csv(m_dat, here::here("outputs", folder, "replicability-results.csv"))
 

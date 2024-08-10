@@ -3,8 +3,7 @@ library(patchwork)
 library(ggh4x)
 library(scales)
 
-source(here::here("scripts", "generate-results-dfs.R"))
-
+load(here::here("data", "studies_ordered_by_n.RData"))
 
 # Remove Studies ----------------------------------------------------------
 
@@ -146,7 +145,7 @@ all <- all %>%
 # * Relevel -----------------------------------------------------------------
 
 
-all$Tumor <- fct_relevel(all$Tumor, "Melanoma",
+all$Tumor2 <- fct_relevel(all$Tumor, "Melanoma",
                          "Lung",
                          "Bladder",
                          "Ureteral",
@@ -164,23 +163,23 @@ all <- all %>%
   ))
 
 
-levels(all$studlab) <-
-
-  c("Samstein",
-    "Braun",
-    "Mariathasan",
-    "Miao, D #2",
-    "Liu",
-    "Van Allen",
-    "Riaz",
-    "Nathanson",
-    "Jung",
-    "Hugo",
-    "Miao, D #1",
-    "Rizvi, NA ",
-    "Rizvi, H",
-    "Snyder")
-#    "Roh")
+# levels(all$studlab) <-
+#
+#   c("Samstein",
+#     "Braun",
+#     "Mariathasan",
+#     "Miao, D #2",
+#     "Liu",
+#     "Van Allen",
+#     "Riaz",
+#     "Nathanson",
+#     "Jung",
+#     "Hugo",
+#     "Miao, D #1",
+#     "Rizvi, NA ",
+#     "Rizvi, H",
+#     "Snyder")
+# #    "Roh")
 
 all$point.size.IJ <- fct_relevel(all$point.size.IJ,
                                  "p ≤ 0.0001",
@@ -320,15 +319,33 @@ all_all <- all_all %>%
 # Palette  --------------------------------------------------------------------
 # Define the default ggplot2 color palette for discrete scales
 #l <- unique(all_all$studlab) %>% length()
-l = 15
+# l = 15
+# default_colors <- c(hue_pal()(l))
+#
+# # remove last color (Roh)
+# default_colors <- default_colors[1:(length(default_colors)-1)]
+#
+# default_colors <- c(default_colors, "black")
+#
+# all_study_levels <- levels(all_all$studlab)
+
+
+l = length(studies_ordered_by_n)
 default_colors <- c(hue_pal()(l))
 
-# remove last color (Roh)
-default_colors <- default_colors[1:(length(default_colors)-1)]
+all_study_levels <- levels(as.factor(all_all$studlab))
+in_studies <- which(studies_ordered_by_n %in% all_all$studlab)
+which(!(studies_ordered_by_n %in% all_all$studlab))
+studies_sub <- studies_ordered_by_n[in_studies]
 
+studies_sub <- c(studies_sub, as.factor("Overall"))
+
+all_all$studlab<- factor(all_all$studlab, levels = studies_sub)
+
+default_colors <- default_colors[in_studies]
 default_colors <- c(default_colors, "black")
 
-all_study_levels <- levels(all_all$studlab)
+
 
 
 # 2- 3 Panel Plots --------------------------------------------------------------------
@@ -340,10 +357,16 @@ dat <- all_all %>%
   filter(analysis == "Progression-free Survival (HR)") %>%
   filter(studlab != "Overall")
 
-all_study_levels_no_overall <- all_study_levels[1:(length(all_study_levels)-1)]
+# all_study_levels_no_overall <- all_study_levels[1:(length(all_study_levels)-1)]
+#
+# dat$studlab <- fct_drop(dat$studlab)
+# levels(dat$studlab) <-  all_study_levels_no_overall
 
-dat$studlab <- fct_drop(dat$studlab)
-levels(dat$studlab) <-  all_study_levels_no_overall
+dat$Tumor <- factor(dat$Tumor, levels = c("Melanoma",
+                                          "Lung",
+                                          "Bladder",
+                                          "Ureteral",
+                                          "Kidney"))
 
 pfs <- ggplot(dat) +
   geom_hline(yintercept = 1,
@@ -382,7 +405,11 @@ pfs <- ggplot(dat) +
   facet_grid(Tumor ~ .,  drop = FALSE) +
 
   scale_x_continuous(breaks = 0:35) +
-  scale_color_discrete(drop = FALSE) +
+
+  scale_color_manual(values = default_colors,
+                     na.translate=FALSE,
+                     drop = FALSE
+  ) +
 
   xlab('TMB cutoff') +
   ylab(NULL) +
@@ -412,10 +439,16 @@ dat <- all_all %>%
   filter(analysis == "Overall Survival (HR)") %>%
   filter(studlab != "Overall")
 
-all_study_levels_no_overall <- all_study_levels[1:(length(all_study_levels)-1)]
+dat$Tumor <- factor(dat$Tumor, levels = c("Melanoma",
+                                          "Lung",
+                                          "Bladder",
+                                          "Ureteral",
+                                          "Kidney"))
 
-dat$studlab <- fct_drop(dat$studlab)
-levels(dat$studlab) <-  all_study_levels_no_overall
+# all_study_levels_no_overall <- all_study_levels[1:(length(all_study_levels)-1)]
+#
+# dat$studlab <- fct_drop(dat$studlab)
+# levels(dat$studlab) <-  all_study_levels_no_overall
 
 os <- ggplot(dat) +
   geom_hline(yintercept = 1,
@@ -457,7 +490,9 @@ os <- ggplot(dat) +
   ylab(NULL) +
 
   scale_fill_discrete(guide = "none", na.translate=FALSE, drop = FALSE) +
-  scale_color_discrete(drop = FALSE) +
+  scale_color_manual(values = default_colors,
+                     na.translate=FALSE,
+                     drop = FALSE) +
   scale_size_discrete(na.translate=FALSE, drop = FALSE, range = c(1, 3)) +
   # scale_size_continuous(breaks = rev(B^point.size.IJ.breaks), labels = rev(point.size.IJ.labels),
   #                       limits = range(rev(B^point.size.IJ.breaks))) +
@@ -481,11 +516,16 @@ dat <- all_all %>%
   filter(analysis == "Clinical Benefit Rate (OR)") %>%
   filter(studlab != "Overall")
 
-dat$studlab <- fct_drop(dat$studlab)
-levels(dat$studlab) <-  all_study_levels_no_overall
+dat$Tumor <- factor(dat$Tumor, levels = c("Melanoma",
+                                          "Lung",
+                                          "Bladder",
+                                          "Ureteral",
+                                          "Kidney"))
 
-
-dat$studlab <- fct_relevel(dat$studlab, all_study_levels)
+# dat$studlab <- fct_drop(dat$studlab)
+# levels(dat$studlab) <-  all_study_levels_no_overall
+#
+# dat$studlab <- fct_relevel(dat$studlab, all_study_levels)
 
 
 rr <- ggplot(dat) +
@@ -529,7 +569,11 @@ rr <- ggplot(dat) +
 
   scale_fill_discrete(guide = "none", na.translate=FALSE, drop = FALSE) +
   scale_size_discrete(na.translate=FALSE, drop = FALSE, range = c(1, 3)) +
-  scale_color_discrete(drop = FALSE) +
+
+  scale_color_manual(values = default_colors,
+                     na.translate=FALSE,
+                     drop = FALSE
+  )  +
   # scale_size_continuous(breaks = rev(B^point.size.IJ.breaks), labels = rev(point.size.IJ.labels),
   #                       limits = range(rev(B^point.size.IJ.breaks))) +
   scale_alpha_manual(values = c(.4, .8)) +
@@ -557,7 +601,9 @@ os + pfs + rr + plot_layout(guides = 'collect') &
 
 
 
-ggsave(filename = here::here("outputs", "outputs_2024-07-10", "fig-2_3-panel-individual.png"),
+ggsave(filename = here::here("outputs",
+                             folder,
+                             "fig-2_3-panel-individual.png"),
        height = 8, width = 13)
 
 
@@ -569,7 +615,9 @@ os + pfs + rr + plot_layout(guides = 'collect') &
 
 
 
-ggsave(here::here("outputs","outputs_2024-07-10", "fig-2_3-panel-individual_no-grid.png"),
+ggsave(here::here("outputs",
+                  folder,
+                  "fig-2_3-panel-individual_no-grid.png"),
        height = 8, width = 13)
 
 
@@ -581,11 +629,11 @@ dat <- all_all %>%
   filter(studlab == "Overall")
 
 
-dat$Tumor <- fct_relevel(dat$Tumor, "Melanoma",
+dat$Tumor <- factor(dat$Tumor, levels = c("Melanoma",
                          "Lung",
                          "Bladder",
                          "Ureteral",
-                         "Kidney")
+                         "Kidney"))
 
 
 pfs <- ggplot(dat) +
@@ -654,11 +702,12 @@ dat <- all_all %>%
   filter(analysis == "Overall Survival (HR)") %>%
   filter(studlab== "Overall")
 
-dat$Tumor <- fct_relevel(dat$Tumor, "Melanoma",
-                         "Lung",
-                         "Bladder",
-                         "Ureteral",
-                         "Kidney")
+
+dat$Tumor <- factor(dat$Tumor, levels = c("Melanoma",
+                                          "Lung",
+                                          "Bladder",
+                                          "Ureteral",
+                                          "Kidney"))
 
 
 
@@ -728,11 +777,11 @@ dat <- all_all %>%
 
 
 
-dat$Tumor <- fct_relevel(dat$Tumor, "Melanoma",
-                         "Lung",
-                         "Bladder",
-                         "Ureteral",
-                         "Kidney")
+dat$Tumor <- factor(dat$Tumor, levels = c("Melanoma",
+                                          "Lung",
+                                          "Bladder",
+                                          "Ureteral",
+                                          "Kidney"))
 
 rr <- ggplot(dat) +
   geom_hline(yintercept = 1,
@@ -802,7 +851,7 @@ os + pfs + rr + plot_layout(guides = 'collect') &
 
 
 
-ggsave(filename = here::here("outputs", "outputs_2024-07-10", "fig-2_3-panel-overall.png"),
+ggsave(filename = here::here("outputs", folder, "fig-2_3-panel-overall.png"),
        height = 8, width = 13)
 
 
@@ -814,6 +863,8 @@ os + pfs + rr + plot_layout(guides = 'collect') &
 
 
 
-ggsave(here::here("outputs","outputs_2024-07-10", "fig-2_3-panel-overall_no-grid.png"),
+ggsave(here::here("outputs",
+                  folder,
+                  "fig-2_3-panel-overall_no-grid.png"),
        height = 8, width = 13)
 
