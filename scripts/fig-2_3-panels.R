@@ -299,13 +299,13 @@ all_m <- all_m %>%
 # Combine All Data --------------------------------------------------------
 
 
-all_all <- all %>%
+all_all_raw <- all %>%
   bind_rows(all_m)
 #
 # all_all <- all %>%
 #   left_join(all_m, by = c("Tumor", "cutpoint", "analysis"),suffix = c("", "_overall"))
 
-all_all <- all_all %>%
+all_all_raw <- all_all_raw %>%
   mutate(facet = case_when(
     studlab == "Overall" ~ "Overall Effect",
     TRUE ~ "Individual Study"
@@ -333,14 +333,14 @@ all_all <- all_all %>%
 l = length(studies_ordered_by_n)
 default_colors <- c(hue_pal()(l))
 
-all_study_levels <- levels(as.factor(all_all$studlab))
-in_studies <- which(studies_ordered_by_n %in% all_all$studlab)
-which(!(studies_ordered_by_n %in% all_all$studlab))
+all_study_levels <- levels(as.factor(all_all_raw$studlab))
+in_studies <- which(studies_ordered_by_n %in% all_all_raw$studlab)
+which(!(studies_ordered_by_n %in% all_all_raw$studlab))
 studies_sub <- studies_ordered_by_n[in_studies]
-
+#
 studies_sub <- c(studies_sub, as.factor("Overall"))
 
-all_all$studlab<- factor(all_all$studlab, levels = studies_sub)
+all_all_raw$studlab<- factor(all_all_raw$studlab, levels = studies_sub)
 
 default_colors <- default_colors[in_studies]
 default_colors <- c(default_colors, "black")
@@ -350,12 +350,20 @@ default_colors <- c(default_colors, "black")
 
 # 2- 3 Panel Plots --------------------------------------------------------------------
 
+
 # * Individual Studies ----------------------------------------------------------------------
+
+all_all <- all_all_raw %>%
+  filter(studlab != "Overall")
+
+studies_sub <- studies_ordered_by_n[in_studies]
+all_all$studlab <- factor(all_all$studlab, levels = studies_sub)
 
 # ** PFS --------
 dat <- all_all %>%
   filter(analysis == "Progression-free Survival (HR)") %>%
   filter(studlab != "Overall")
+
 
 # all_study_levels_no_overall <- all_study_levels[1:(length(all_study_levels)-1)]
 #
@@ -436,8 +444,9 @@ pfs
 # ** OS ---------------------------------------------------------------------
 
 dat <- all_all %>%
-  filter(analysis == "Overall Survival (HR)") %>%
-  filter(studlab != "Overall")
+  filter(analysis == "Overall Survival (HR)")
+#%>%
+#  filter(studlab != "Overall")
 
 dat$Tumor <- factor(dat$Tumor, levels = c("Melanoma",
                                           "Lung",
@@ -513,8 +522,9 @@ os
 # ** RR ----------------------------------------------------------------------
 
 dat <- all_all %>%
-  filter(analysis == "Clinical Benefit Rate (OR)") %>%
-  filter(studlab != "Overall")
+  filter(analysis == "Clinical Benefit Rate (OR)")
+#%>%
+ # filter(studlab != "Overall")
 
 dat$Tumor <- factor(dat$Tumor, levels = c("Melanoma",
                                           "Lung",
@@ -595,38 +605,80 @@ library(patchwork)
 
 os + pfs + rr + plot_layout(guides = 'collect') &
   theme(
-
- #   panel.grid = element_blank(),
+    panel.grid.minor = element_blank(),
     axis.text.x = element_text(angle=90, size = 8))
 
 
 
 ggsave(filename = here::here("outputs",
                              folder,
-                             "fig-2_3-panel-individual.png"),
+                             "fig-2_single-cohort.png"),
        height = 8, width = 13)
 
 
-os + pfs + rr + plot_layout(guides = 'collect') &
+# os + pfs + rr + plot_layout(guides = 'collect') &
+#   theme(
+#
+#     panel.grid = element_blank(),
+#     axis.text.x = element_text(angle=90, size = 8))
+#
+#
+#
+# ggsave(here::here("outputs",
+#                   folder,
+#                   "fig-2_single-cohort.png_no-grid.png"),
+#        height = 8, width = 13)
+
+# add line at tmb = 10
+(os +
+    geom_vline(xintercept = 10, size = .4)) +
+  (pfs + geom_vline(xintercept = 10, size = .4)) +
+  (rr + geom_vline(xintercept = 10, size = .4)) +
+  plot_layout(guides = 'collect') &
   theme(
 
-    panel.grid = element_blank(),
+    panel.grid.minor = element_blank(),
     axis.text.x = element_text(angle=90, size = 8))
-
 
 
 ggsave(here::here("outputs",
                   folder,
-                  "fig-2_3-panel-individual_no-grid.png"),
+                  "fig-2_single-cohort_lineat10.png"),
+       height = 8, width = 13)
+
+# add line at tmb = 10
+(os +
+    geom_vline(xintercept = 10, size = .4, linetype = "dashed")) +
+  (pfs + geom_vline(xintercept = 10, size = .4, linetype = "dashed")) +
+  (rr + geom_vline(xintercept = 10, size = .4, linetype = "dashed")) +
+  plot_layout(guides = 'collect') &
+  theme(
+
+    panel.grid.minor = element_blank(),
+    axis.text.x = element_text(angle=90, size = 8))
+
+
+ggsave(here::here("outputs",
+                  folder,
+                  "fig-2_single-cohort_lineat10_v2.png"),
        height = 8, width = 13)
 
 
 # * Overall Effect ----------------------------------------------------------------------
 
-# ** PFS --------
-dat <- all_all %>%
-  filter(analysis == "Progression-free Survival (HR)") %>%
+all_all <- all_all_raw %>%
   filter(studlab == "Overall")
+
+# studies_sub <- c(studies_sub, as.factor("Overall"))
+#
+# all_all$studlab<- factor(all_all$studlab, levels = studies_sub)
+
+
+# ** PFS --------
+
+
+dat <- all_all %>%
+  filter(analysis == "Progression-free Survival (HR)")
 
 
 dat$Tumor <- factor(dat$Tumor, levels = c("Melanoma",
@@ -699,8 +751,7 @@ pfs
 # ** OS ---------------------------------------------------------------------
 
 dat <- all_all %>%
-  filter(analysis == "Overall Survival (HR)") %>%
-  filter(studlab== "Overall")
+  filter(analysis == "Overall Survival (HR)")
 
 
 dat$Tumor <- factor(dat$Tumor, levels = c("Melanoma",
@@ -772,8 +823,7 @@ os
 # ** RR ----------------------------------------------------------------------
 
 dat <- all_all %>%
-  filter(analysis == "Clinical Benefit Rate (OR)") %>%
-  filter(studlab== "Overall")
+  filter(analysis == "Clinical Benefit Rate (OR)")
 
 
 
@@ -846,25 +896,60 @@ library(patchwork)
 os + pfs + rr + plot_layout(guides = 'collect') &
   theme(
 
-    #   panel.grid = element_blank(),
+    panel.grid.minor = element_blank(),
     axis.text.x = element_text(angle=90, size = 8))
 
 
 
-ggsave(filename = here::here("outputs", folder, "fig-2_3-panel-overall.png"),
+ggsave(filename = here::here("outputs", folder,
+                             "fig-4_rema-cohorts.png_noline.png"),
        height = 8, width = 13)
 
 
-os + pfs + rr + plot_layout(guides = 'collect') &
+# os + pfs + rr + plot_layout(guides = 'collect') &
+#   theme(
+#
+#     panel.grid = element_blank(),
+#     axis.text.x = element_text(angle=90, size = 8))
+#
+#
+#
+# ggsave(here::here("outputs",
+#                   folder,
+#                   "fig-2_3-panel-overall_no-grid.png"),
+#        height = 8, width = 13)
+(os +
+    geom_vline(xintercept = 10, size = .4)) +
+  (pfs + geom_vline(xintercept = 10, size = .4)) +
+  (rr + geom_vline(xintercept = 10, size = .4)) +
+  plot_layout(guides = 'collect') &
   theme(
 
-    panel.grid = element_blank(),
+    panel.grid.minor = element_blank(),
     axis.text.x = element_text(angle=90, size = 8))
 
 
 
 ggsave(here::here("outputs",
                   folder,
-                  "fig-2_3-panel-overall_no-grid.png"),
+                  "fig-4_rema-cohorts.png_lineat10.png"),
+       height = 8, width = 13)
+
+
+(os +
+    geom_vline(xintercept = 10, size = .4, linetype = "dashed")) +
+  (pfs + geom_vline(xintercept = 10, size = .4, linetype = "dashed")) +
+  (rr + geom_vline(xintercept = 10, size = .4, linetype = "dashed")) +
+  plot_layout(guides = 'collect') &
+  theme(
+
+    panel.grid.minor = element_blank(),
+    axis.text.x = element_text(angle=90, size = 8))
+
+
+
+ggsave(here::here("outputs",
+                  folder,
+                  "fig-4_rema-cohorts.png_lineat10_v2.png"),
        height = 8, width = 13)
 
