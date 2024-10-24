@@ -1,7 +1,7 @@
 library(tidyverse)
 
 #folder <- "with-goodman_2024-08-04"
-folder <- "without-goodman_2024-08-09"
+folder <- "without-goodman_2024-08-22"
 
 source(here::here("scripts", "create-main-study-df.R"))
 #source(here::here("scripts", "add-goodman-to-data.R"))

@@ -162,3 +162,36 @@ ggsave(plot = p2,
        height = 10, width = 9)
 
 
+
+# Table With Stats --------------------------------------------------------
+
+pl_data_2 %>%
+  dplyr::select(tmb_cont, Tumor, study) %>%
+  tbl_continuous(variable = tmb_cont,
+                 label = study ~ "Study",
+                 by = Tumor) %>% add_overall() %>%
+  bold_labels() %>%
+  gtsummary::modify_table_body(
+    ~.x %>%
+      mutate(
+        across(all_stat_cols(), ~str_replace_all(.x, fixed("NA (NA, NA)"), "--"))
+      )
+  )
+
+
+tbl_strata_ex1 <- pl_data_2 %>%
+  dplyr::select(tmb_cont, Tumor, study) %>%
+  tbl_strata(
+    strata = study,
+    .tbl_fun =
+      ~ .x %>%
+      tbl_summary(by = Tumor,
+                  missing_text = "--") %>%
+      add_n(),
+  #  .header = "**{strata}**, N = {n}",
+    .combine_with = "tbl_stack"
+  )
+tbl_strata_ex1
+
+pl_data_2 %>% dplyr::select(tmb_cont, Tumor, study) %>%
+  tbl_continuous(variable = tmb_cont)
