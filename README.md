@@ -20,3 +20,6 @@ Then you can run figure scripts:
 	- `fig-4_replicability-plot.R`
 
 	
+## Data Notes
+
+- Goodmans data corrected 2024-11-12
