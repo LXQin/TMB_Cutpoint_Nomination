@@ -361,8 +361,7 @@ all_all$studlab <- factor(all_all$studlab, levels = studies_sub)
 
 # ** PFS --------
 dat <- all_all %>%
-  filter(analysis == "Progression-free Survival (HR)") %>%
-  filter(studlab != "Overall")
+  filter(analysis == "Progression-free Survival (HR)")
 
 
 # all_study_levels_no_overall <- all_study_levels[1:(length(all_study_levels)-1)]
@@ -434,7 +433,7 @@ pfs <- ggplot(dat) +
   theme_bw(base_size = 14)+
   labs(color="Study", shape = "", linetype = "", size = "p-values", alpha = "") +
   ylim(c(0, 4))  +
-  theme(strip.text.y = element_blank())  +
+ # theme(strip.text.y = element_blank())  +
   ggtitle("Progression-free Survival (HR)")
 
 
@@ -445,7 +444,6 @@ pfs
 
 dat <- all_all %>%
   filter(analysis == "Overall Survival (HR)")
-#%>%
 #  filter(studlab != "Overall")
 
 dat$Tumor <- factor(dat$Tumor, levels = c("Melanoma",
@@ -570,7 +568,7 @@ rr <- ggplot(dat) +
              color = "black") +
   guides(alpha = "none") +
 
-  facet_grid(Tumor ~ .) +
+  facet_grid(Tumor ~ .,  drop = FALSE) +
 
   scale_x_continuous(breaks = 0:35) +
 
