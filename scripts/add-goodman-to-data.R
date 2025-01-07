@@ -1,5 +1,6 @@
 library(tidyverse)
 library(patchwork)
+library(ggsurvfit)
 
 time_censor_os <- 36
 time_censor_pfs <- 24
@@ -23,19 +24,27 @@ gm <- gm %>%
   rename(tmb_cont = `Mutations per megabase`) %>%
   mutate(
     # CHECK ENDPOINT DEFINITION
-    pfs = case_when(`Best response` == "PD" ~ 1, TRUE ~ 0),
+    pfs = `PFS IND`,
     tmb_log10 = log10( tmb_cont + .5 ))%>%
   mutate(study = "Goodman") %>%
   mutate(tmb = case_when(
     tmb_cont >= 10 ~ TRUE,
     tmb_cont < 10 ~ FALSE
   )) %>%
+  mutate(pfs_before_6_mos = case_when(
+    (`PFS IND` == 1 & PFS <= 6) ~ "yes",
+    TRUE ~ "no"
+  )) %>%
   mutate(rr = case_when(
     `Best response` %in% c("CR", "PR") ~ 1,
+    `Best response` == "SD" & pfs_before_6_mos == "no" ~ 1,
     `Best response` %in% c("PD", "SD") ~ 0,
     TRUE ~ NA_real_
   ))
 
+
+survfit2(Surv(time.pfs, pfs) ~ 1, data = gm) %>%
+  ggsurvfit::ggsurvfit(.)
 
 gm <- gm %>% dplyr::select(any_of(c(names(study.dat.all), "Histology")))
 
@@ -47,6 +56,8 @@ gm <- gm %>%
 
 
 gm <- gm %>% filter(!is.na(Tumor))
+
+#save(gm, here::here("data", "goodman.RData"))
 table(gm$Tumor)
 gm %>% group_by(Tumor) %>% count()
 
