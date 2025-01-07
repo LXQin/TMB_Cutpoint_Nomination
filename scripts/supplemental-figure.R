@@ -1,5 +1,6 @@
 library(tidyverse)
 library(patchwork)
+library(scales)
 
 load(here::here("data", "studies_ordered_by_n.RData"))
 
@@ -395,7 +396,7 @@ p <- all %>%
   guides(alpha = "none") +
 
 
-  facet_grid( ~ analysis, drop = FALSE, scales = "free") +
+  facet_wrap( ~ analysis, drop = FALSE, scales = "free") +
 
   scale_x_continuous(breaks = 0:35) +
  # scale_y_continuous(labels = formatter(nsmall = 1)) +
@@ -419,11 +420,11 @@ p <- all %>%
 
   theme_bw(base_size = 16)+
   labs(color="Study", shape = "", linetype = "", size = "p-values", alpha = "") +
-   ylim(c(0, 10))  +
+  # ylim(c(0, 10))  +
   theme(strip.text.y = element_blank(),
         panel.grid.minor = element_blank())
 
-
+p
 
 # Save --------------------------------------------------------------------
 
@@ -456,5 +457,96 @@ ggsave(plot = p2,
 #        height = 5, width = 14)
 #
 #
+
+
+# Plot Patchwork ----------------------------------------------------------
+library(ggplot2)
+library(dplyr)
+library(patchwork)
+
+# Define y-axis limits for each analysis
+ylims <- list(
+  analysis1 = c(0, 3),
+  analysis2 = c(0, 3),
+  analysis3 = c(0, 10)
+)
+
+# Create separate plots for each analysis with custom y-axis limits
+plot_list_raw <- all %>%
+  mutate(analysis2 = analysis) %>%
+  nest(.by = analysis2)  # Split the data by 'analysis'
+
+plot_list <- map(plot_list_raw$data, function(data) {
+    analysis_name <- unique(data$analysis) # Get the analysis name
+
+    not_sig <- filter(data, point.sig == "not significant")
+
+    data$point.size.IJ <- fct_rev(fct_relevel(data$point.size.IJ,
+                                      "p ≤ 0.0001",
+                                      "0.0001 < p ≤ 0.001",
+                                      "0.001 < p ≤ 0.01",
+                                      "0.01 < p ≤ 0.05",
+                                      "p > 0.05"))
+
+    not_sig$point.size.IJ <- fct_rev(fct_relevel(not_sig$point.size.IJ,
+                                      "p ≤ 0.0001",
+                                      "0.0001 < p ≤ 0.001",
+                                      "0.001 < p ≤ 0.01",
+                                      "0.01 < p ≤ 0.05",
+                                      "p > 0.05"))
+
+    ylim_values <- ylims[[analysis_name]] # Get ylims for this analysis
+
+    p <- ggplot(data) +
+      geom_hline(yintercept = 1, color = 'black', alpha = 0.5) +
+      geom_line(aes(x = cutpoint, y = TE, group = studlab, color = studlab)) +
+      geom_point(data = not_sig,
+                 aes(x = cutpoint, y = TE, color = studlab, shape = point.sig),
+                 show.legend = FALSE, size = 1)
+
+    if(analysis_name == "Overall Survival (HR)") {
+      p <- p +
+        geom_point(aes(x = cutpoint, fill = studlab, y = TE, shape = point.sig,
+                         alpha = point.sig, size = point.size.IJ),
+                   color = "black"
+                    )
+    } else {
+      p <- p +
+        geom_point(aes(x = cutpoint, fill = studlab, y = TE, shape = point.sig,
+                       alpha = point.sig, size = point.size.IJ), color = "black",
+                   show.legend = FALSE)
+    }
+      p + guides(alpha = "none") +
+        scale_x_continuous(breaks = 0:35) +
+        scale_color_manual(values = default_colors, na.translate = FALSE, drop = FALSE) +
+        xlab('TMB cutoff') +
+        ylab(NULL) +
+        scale_fill_discrete(guide = "none",
+                            na.translate = FALSE, drop = FALSE) +
+        scale_size_discrete(na.translate = FALSE,
+                            drop = FALSE, range = c(1, 3)) +
+        scale_alpha_manual(values = c(.4, .8), drop = FALSE) +
+        scale_shape_manual(values = c(1, 21), guide = "none", drop = FALSE) +
+        theme_bw(base_size = 16) +
+        labs(color = "Study", shape = "", linetype = "", size = "p-values", alpha = "") +
+        theme(strip.text.y = element_blank(), panel.grid.minor = element_blank()) +
+        coord_cartesian(ylim = ylim_values) + # Set custom ylims
+        geom_vline(xintercept = 10, size = .4)
+  })
+
+# Combine plots with patchwork
+combined_plot <- (
+  (plot_list[[1]] + ggtitle("Overall Survival (HR)")) +
+  (plot_list[[2]] + ggtitle("Progression-free Survival (HR)")) +
+  (plot_list[[3]] + ggtitle("Clinical Benefit Rate (OR)"))) +
+  plot_layout(nrow = 1, guides = "collect")
+
+# Print the combined plot
+print(combined_plot)
+
+ggsave(plot = combined_plot,
+       filename = here::here("outputs", folder, "fig-S2_single-study-pancan.png"),
+       height = 8, width = 20)
+
 
 
