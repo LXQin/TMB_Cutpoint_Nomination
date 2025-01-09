@@ -50,6 +50,7 @@ renv/staging/
 # others
 admin
 outputs/archive*
+raw-data
 
 
 # dont ignore derived variables xlsx file

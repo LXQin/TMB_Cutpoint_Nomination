@@ -121,7 +121,7 @@ ggsave(here::here("outputs", folder,
 
 
 
-# Boxplot Version 2 -------------------------------------------------------
+# Boxplot Version 2 (Untransformed Scale) -------------------------------------------------------
 
 p <- pl_data_2 %>%
   rename("Study" = study) %>%
@@ -141,7 +141,7 @@ p <- pl_data_2 %>%
   theme_bw(base_size = 20) +
   theme(panel.grid.minor = element_blank(),
         axis.text.x = element_text(angle = 90))
-
+p
 ggsave(here::here("outputs", folder,
                   "fig-1-tmb-boxplot.png"),
        height = 7, width = 9)
@@ -162,3 +162,119 @@ ggsave(plot = p2,
        height = 10, width = 9)
 
 
+
+# Histogram V1 ---------------------------------------------------------------
+# Function to plot each tumor type
+
+tumor_type_bar <- function(tumor_type, height = 5, width = 10) {
+  pl_data_2 %>%
+    filter(Tumor == tumor_type) %>%
+    rename("Study" = study) %>%
+    ggplot() +
+    # geom_hline(yintercept = log10(10), color = 'black', alpha=0.5)+
+    geom_histogram(aes( x = tmb_cont, fill = Study), width=16, alpha = .6) +
+
+    # scale_x_continuous(expand = c(.01, .01),
+    #                    breaks =  seq(from = 0, to = 401, by = 50)) +
+    facet_grid(Tumor~Study) +
+    ylim(c(0, 120)) +
+    # scale_y_log10() +
+    # scale_x_log10() +
+    ylab(bquote("Count")) +
+
+    xlab("")+
+
+    theme_bw(base_size = 16) +
+    theme(panel.grid.minor = element_blank(),
+          axis.text.x = element_text(angle = 90)) +
+    guides(fill = "none")
+
+#
+#   ggsave(here::here("outputs", folder,
+#                     paste0("fig-1-tmb-hist-", tumor_type, ".png")),
+#          height = height, width = width)
+
+}
+
+
+mel <- tumor_type_bar("Melanoma")
+lung <- tumor_type_bar("Lung")
+blad <- tumor_type_bar("Bladder")
+uret <- tumor_type_bar("Ureteral")
+kid <- tumor_type_bar("Kidney")
+
+library(patchwork)
+p <- (mel / lung / blad / uret / kid )+
+
+  xlab("Tumor Mutational Burden")
+
+p
+ggsave(plot = p, filename = here::here("outputs", folder,
+                    paste0("fig-1-tmb-hists_v2.png")),
+         height = 11, width = 11)
+
+
+
+# Histogram V2 ------------------------------------------------------------
+
+pl_data_2 %>%
+  rename("Study" = study) %>%
+  ggplot() +
+  # geom_hline(yintercept = log10(10), color = 'black', alpha=0.5)+
+  geom_histogram(aes( x = tmb_cont, fill = Study), width=16, alpha = .6) +
+
+  # scale_x_continuous(expand = c(.01, .01),
+  #                    breaks =  seq(from = 0, to = 401, by = 50)) +
+  facet_grid(Study~Tumor) +
+  # scale_y_log10() +
+  # scale_x_log10() +
+  ylab(bquote("Count")) +
+
+  xlab("")+
+
+  theme_bw(base_size = 16) +
+  theme(panel.grid.minor = element_blank(),
+        axis.text.x = element_text(angle = 90))
+#+
+ # guides(fill = "none")
+
+ggsave(filename = here::here("outputs", folder,
+                                       paste0("fig-1-tmb-hists-grid.png")),
+       height = 15, width = 15)
+
+
+
+
+
+# Table With Stats --------------------------------------------------------
+
+pl_data_2 %>%
+  dplyr::select(tmb_cont, Tumor, study) %>%
+  tbl_continuous(variable = tmb_cont,
+                 label = study ~ "Study",
+                 by = Tumor) %>% add_overall() %>%
+  bold_labels() %>%
+  gtsummary::modify_table_body(
+    ~.x %>%
+      mutate(
+        across(all_stat_cols(), ~str_replace_all(.x, fixed("NA (NA, NA)"), "--"))
+      )
+  )
+
+
+tbl_strata_ex1 <- pl_data_2 %>%
+  dplyr::select(tmb_cont, Tumor, study) %>%
+  tbl_strata(
+    strata = study,
+    .tbl_fun =
+      ~ .x %>%
+      tbl_summary(by = Tumor,
+                  missing_text = "--") %>%
+      add_n(),
+  #  .header = "**{strata}**, N = {n}",
+    .combine_with = "tbl_stack"
+  )
+tbl_strata_ex1
+
+pl_data_2 %>% dplyr::select(tmb_cont, Tumor, study) %>%
+  tbl_continuous(variable = tmb_cont)

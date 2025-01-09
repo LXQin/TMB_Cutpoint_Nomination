@@ -154,25 +154,38 @@ p <- all %>%
   theme_bw(base_size = 14) +
  theme(panel.grid.minor = element_blank(),
        axis.text.x = element_text(angle=90, size = 10))
-##+
- # labs(color="Study", shape = "", linetype = "", size = "p-values", alpha = "p-values")
 
 
 
+# Save --------------------------------------------------------------------
 
 
 ggsave(plot = p,
-       filename = here::here("outputs", folder, "fig-3-rema.png"),
+       filename = here::here("outputs", folder, "fig-3-rema_noline.png"),
        height = 5, width = 14)
 
-
-p2 <- p+
-  theme(panel.grid = element_blank(),
-        axis.text.x = element_text(angle=90, size = 10))
+p2 <- p +
+  geom_vline(xintercept = 10, size = .4)
 
 ggsave(plot = p2,
-       filename = here::here("outputs", folder, "fig-3-rema_no-grid.png"),
+       filename = here::here("outputs", folder, "fig-3-rema_lineat10.png"),
        height = 5, width = 14)
 
+# p3 <- p +
+#   geom_vline(xintercept = 10, size = .4, linetype = "dashed")
+#
+# ggsave(plot = p3,
+#        filename = here::here("outputs", folder, "fig-3-rema_lineat10_v2.png"),
+#        height = 5, width = 14)
 
+
+# p2 <- p +
+#   theme(panel.grid = element_blank(),
+#         axis.text.x = element_text(angle=90, size = 10))
+#
+# ggsave(plot = p2,
+#        filename = here::here("outputs", folder, "fig-3-rema_no-grid.png"),
+#        height = 5, width = 14)
+#
+#
 

@@ -1,0 +1,307 @@
+---
+title: "Validate on Predict IO Data"
+author: "Karissa Whiting"
+date: "`r format(Sys.time(), '%B %d, %Y')`"
+format:
+  html:
+    self-contained: true
+    theme: sandstone
+    toc: true
+    toc_float: true
+fontsize: 12pt
+editor_options: 
+  chunk_output_type: console
+execute:
+  echo: false
+  message: false
+  error: false
+  warning: false
+---
+
+```{r}
+
+library(ggpubr)
+library(gtsummary)
+library(metarep)
+library(tidyverse)
+library(ggsurvfit)
+library(gghighlight)
+
+new_data <- read_csv(here::here("raw-data",
+                "new-data_2024-10-24",
+                "T23.01_Dataset_for_sharing - Sheet 1.csv")) %>% 
+  janitor::clean_names() 
+
+source(here::here("scripts", "create-main-study-df.R"))
+source(here::here("scripts", "add-goodman-to-data.R"))
+# this chunk arranges the data in a long-form data frame
+#study <- names(snv)
+#tumors <- tab_TMB10 <- tab_TMB10_event <- data.summary <- NULL
+time_censor_os <- 36
+time_censor_pfs <- 24
+# study.dat.all <- NULL
+# sample.size.lim <- 20
+
+
+
+
+```
+
+```{r }
+new_data %>% 
+  dplyr::select(cancer_type) %>%
+  tbl_summary() %>%
+  bold_labels()
+
+```
+
+Subset to only relevant cancers:
+
+```{r}
+new_data <- new_data %>%
+  filter(cancer_type %in% c("Melanoma", "NSCLC", "Bladder"))
+
+new_data <- new_data %>%
+  mutate(tumor = case_when(
+    cancer_type == "NSCLC" ~ "Lung", 
+    TRUE ~ cancer_type
+  ))
+
+new_data <- new_data %>%
+  rename(Tumor = tumor)
+
+new_data %>% 
+  dplyr::select(Tumor) %>%
+  tbl_summary() %>%
+  bold_labels()
+```
+
+```{r}
+
+new_data %>% group_by(Tumor) %>% 
+  summarise(number_pfs_events = sum(pfs_event, na.rm = TRUE), 
+            number_os_events =  sum(os_event, na.rm = TRUE)) 
+```
+
+Limit censoring window
+
+```{r}
+# eventtime censoring:
+new_data <- new_data %>%
+  # get in months, to match other data
+  mutate(os_interval = os_interval/30.45, 
+         pfs_interval = pfs_interval/30.45) %>%
+  mutate(os = replace(os_event, os_interval > time_censor_os, 0),
+        pfs = replace(pfs_event, pfs_interval > time_censor_pfs, 0)) %>%
+  mutate(time.os = replace(os_interval, os_interval > time_censor_os, time_censor_os),
+         time.pfs = replace(pfs_interval, pfs_interval > time_censor_pfs, time_censor_pfs))
+
+```
+
+```{r}
+
+new_data %>% group_by(cancer_type) %>% 
+  summarise(number_pfs_events = sum(pfs, na.rm = TRUE), 
+            number_os_events =  sum(os, na.rm = TRUE)) 
+```
+
+# Compare Original Data to New Data
+
+```{r}
+sel <- study.dat.all %>%
+  filter(Tumor %in% c("Bladder", "Melanoma", "Lung")) %>%
+  dplyr::select(os, time.os, Tumor) %>%
+  mutate(cohort = "former_data")
+
+new <- new_data %>%
+  filter(Tumor %in% c("Bladder", "Melanoma", "Lung")) %>%
+  dplyr::select(os, time.os, Tumor) %>%
+  mutate(cohort = "new_data")
+
+all_sel <- bind_rows(sel, new)
+
+survfit2(Surv(time.os, os) ~ cohort , data = all_sel) %>%
+  ggsurvfit::ggsurvfit() + ylab(c(0, 1)) + add_risktable()
+  
+```
+
+
+
+```{r}
+sel <- study.dat.all %>%
+  filter(Tumor %in% c("Bladder", "Melanoma", "Lung")) %>%
+  dplyr::select(pfs, time.pfs) %>%
+  mutate(cohort = "former_data")
+
+new <- new_data %>%
+  filter(Tumor %in% c("Bladder", "Melanoma", "Lung")) %>%
+  dplyr::select(pfs, time.pfs) %>%
+  mutate(cohort = "new_data")
+
+all_sel <- bind_rows(sel, new)
+
+survfit(Surv(time.pfs, pfs) ~ cohort, data = all_sel) %>%
+  ggsurvfit::ggsurvfit() +
+  add_pvalue() + 
+  add_risktable() + ylab(c(0, 1))
+  
+```
+
+
+```{r}
+sel <- study.dat.all %>%
+  filter(Tumor %in% c("Melanoma")) %>%
+  dplyr::select(pfs, time.pfs) %>%
+  mutate(cohort = "former_data")
+
+new <- new_data %>%
+  filter(Tumor %in% c("Melanoma")) %>%
+  dplyr::select(pfs, time.pfs) %>%
+  mutate(cohort = "new_data")
+
+all_sel <- bind_rows(sel, new)
+
+survfit(Surv(time.pfs, pfs) ~ cohort, data = all_sel) %>%
+  ggsurvfit::ggsurvfit() +
+  add_pvalue() + 
+  add_risktable() + ylim(c(0, 1))
+  
+```
+
+# Individual Study Results
+
+## Bladder
+
+```{r}
+
+new_bladder <-  new_data %>%
+  filter(Tumor %in% c("Bladder")) 
+
+
+surv.fit <- coxph(Surv(time.os, os) ~ tmb_high , data = new_bladder) %>% 
+  tbl_regression(exponentiate = TRUE) %>%
+  bold_labels()
+
+surv.fit
+
+```
+
+
+## Lung
+
+```{r}
+
+new_bladder <-  new_data %>%
+  filter(Tumor %in% c("Lung")) 
+
+
+surv.fit <- coxph(Surv(time.os, os) ~ tmb_high , data = new_bladder) %>% 
+  tbl_regression(exponentiate = TRUE) %>%
+  bold_labels()
+
+surv.fit
+
+```
+
+
+## Melanoma
+
+```{r}
+
+new_bladder <-  new_data %>%
+  filter(Tumor %in% c("Melanoma")) 
+
+
+surv.fit <- coxph(Surv(time.os, os) ~ tmb_high , data = new_bladder) %>% 
+  tbl_regression(exponentiate = TRUE) %>%
+  bold_labels()
+
+surv.fit
+
+```
+
+
+# Goodman
+
+```{r}
+gm %>% 
+  filter(Tumor == "Melanoma") %>%
+  dplyr::select(rr, tmb_cont) %>%
+  tbl_summary(by = rr, 
+              statistic = everything() ~ "{median} ({p25} - {p75}) [{min} - {max}]") %>%
+  add_p()
+```
+
+
+```{r}
+gm %>% 
+  filter(Tumor == "Lung") %>%
+  dplyr::select(rr, tmb_cont) %>%
+  tbl_summary(by = rr, 
+              statistic = everything() ~ "{median} ({p25} - {p75}) [{min} - {max}]") %>%
+  add_p()
+```
+
+## Clinical Benefit Rate
+
+```{r}
+
+dat <- all_all %>%
+  filter(analysis == "Clinical Benefit Rate (OR)") %>%
+  filter(studlab == "Goodman") %>% filter(Tumor == "Melanoma")
+#%>%
+```
+
+```{r}
+dat %>% slice_min(pv) %>% pull(cutpoint)
+```
+
+```{r}
+
+dat %>% ggplot(aes(x = cutpoint, y =  pv)) + geom_col()
+```
+
+
+
+## PFS
+
+### Melanoma
+
+```{r}
+
+dat <- all_all %>%
+  filter(analysis == "Progression-free Survival (HR)") %>%
+  filter(studlab == "Goodman") %>% 
+  filter(Tumor == "Melanoma")
+#%>%
+```
+
+```{r}
+dat %>% slice_min(pv) %>% pull(cutpoint)
+```
+
+```{r}
+
+dat %>% ggplot(aes(x = cutpoint, y =  pv)) + geom_col()
+```
+
+### Lung
+
+```{r}
+
+dat <- all_all %>%
+  filter(analysis == "Progression-free Survival (HR)") %>%
+  filter(studlab == "Goodman") %>% 
+  filter(Tumor == "Lung")
+#%>%
+```
+
+```{r}
+dat %>% slice_min(pv) %>% pull(cutpoint)
+```
+
+```{r}
+
+dat %>% ggplot(aes(x = cutpoint, y =  pv)) + geom_col()
+```
+

@@ -248,6 +248,7 @@ m <- m_stat_figure %>%
   facet_grid(Tumor ~ endpoint, drop = FALSE) +
 
   ylab(bquote("Replicability Metric u("~tilde(c)~")")) +
+  ylab("Replicability Metric u(c)") +
   xlab("TMB cutoff") +
   #  ylab(expression(u[adj]-statistic)) +
   theme_bw(base_size = 20) +
@@ -293,17 +294,17 @@ m <- m_stat_figure %>%
 
 m
 ggsave(plot = m,
-       filename = here::here("outputs", folder, "fig-4_replicability_v2.png"),
+       filename = here::here("outputs", folder, "fig-5_replicability-cohorts.png"),
        height =15, width = 11)
 
-m2 <- m +
-  theme(panel.grid = element_blank(),
-        axis.text.x = element_text(size=12))
-
-ggsave(plot = m2,
-       filename = here::here("outputs", folder, "fig-4_replicability_no-grid.png"),
-       height =15, width = 11)
-
+# m2 <- m +
+#   theme(panel.grid = element_blank(),
+#         axis.text.x = element_text(size=12))
+#
+# ggsave(plot = m2,
+#        filename = here::here("outputs", folder, "fig-4_replicability_no-grid.png"),
+#        height =15, width = 11)
+#
 
 
 # Write Results Data to CSV -----------------------------------------------
