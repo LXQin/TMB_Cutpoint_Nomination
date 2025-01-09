@@ -4,7 +4,7 @@ library(gtsummary)
 library(metarep)
 
 load(here::here("raw-data", "ICB_snv_filtered.RData"))
-source(file = here::here('scripts','interaction_estimation_simulations_functions_Karissa.R'))
+source(file = here::here('scripts', 'source-scripts', 'interaction_estimation_simulations_functions_Karissa.R'))
 
 # this chunk arranges the data in a long-form data frame
 study <- names(snv)
