@@ -4,7 +4,7 @@ library(gtsummary)
 library(metarep)
 
 load(here::here("raw-data", "ICB_snv_filtered.RData"))
-source(file = here::here('scripts','interaction_estimation_simulations_functions_Karissa.R'))
+source(file = here::here('scripts', 'source-scripts', 'interaction_estimation_simulations_functions_Karissa.R'))
 
 time_censor_os <- 36
 time_censor_pfs <- 24

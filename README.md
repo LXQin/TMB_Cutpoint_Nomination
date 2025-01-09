@@ -7,7 +7,7 @@ Nominate a outpoint for tumor mutational burden based on study replicability
 
 Processing scripts:
 
-  -`run-all-results.R` - Runs all the following scripts to produce necessary results including:
+  -`run-all-results.R` - Runs all the following source scripts (in `source-scripts`) to produce necessary results including:
       - `create-main-study-df.R`
       - `total-n-per-cohort.R`
     	- `generate-results-dfs.R` - creates dataframes of results for individual study estimates, overall effect estimates, REMA, and replicability metrics
@@ -18,5 +18,6 @@ Then you can run figure scripts:
 	- `fig-2_6-panel-plot.R` - 
 	- `fig-3_meta-analysis.R`
 	- `fig-4_replicability-plot.R`
+	- `fig-S2-single-study-pancan.R`
 
 	
