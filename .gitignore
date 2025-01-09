@@ -51,7 +51,7 @@ renv/staging/
 admin
 outputs/archive*
 raw-data
-
+scripts/archive
 
 # dont ignore derived variables xlsx file
 !derived_variables*.xlsx
