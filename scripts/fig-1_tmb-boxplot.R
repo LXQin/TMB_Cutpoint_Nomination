@@ -6,8 +6,6 @@ load(here::here("data", "studies_ordered_by_n.RData"))
 
 # Prep Data ---------------------------------------------------------------
 
-# -------------------------------------------------------------------------
-
 # TMB ranges per tumor/study:
 study.dat.all %>% mutate(tmb_cont = as.numeric(tmb_cont)) %>%
   filter(!is.na(time.os)) %>%
@@ -142,6 +140,7 @@ p <- pl_data_2 %>%
   theme(panel.grid.minor = element_blank(),
         axis.text.x = element_text(angle = 90))
 p
+
 ggsave(here::here("outputs", folder,
                   "fig-1-tmb-boxplot.png"),
        height = 7, width = 9)
@@ -278,3 +277,4 @@ tbl_strata_ex1
 
 pl_data_2 %>% dplyr::select(tmb_cont, Tumor, study) %>%
   tbl_continuous(variable = tmb_cont)
+
