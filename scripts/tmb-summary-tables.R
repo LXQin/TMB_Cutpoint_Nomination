@@ -1,8 +1,10 @@
+
+
 # Kidney
 pl_data %>%
   filter(!(study %in% c("Goodman", "Jung", "Rizvi.15", "Rizvi.18"))) %>%
   filter(Tumor == "Kidney") %>%
-  select(Tumor, study, tmb, tmb_cont) %>%
+  dplyr::select(Tumor, study, tmb, tmb_cont) %>%
   tbl_summary(by = tmb, percent = "row",
               statistic = all_continuous() ~ "{median} [{min}-{max}]") %>%
   add_overall() %>%
@@ -36,3 +38,7 @@ pl_data %>%
               statistic = all_continuous() ~ "{median} [{min}-{max}]") %>%
   add_overall()
 
+
+pl_data  %>%
+  dplyr::select(study, tmb_cont, Tumor) %>%
+  tbl_continuous(variable = tmb_cont, by = Tumor) %>% add_overall()
