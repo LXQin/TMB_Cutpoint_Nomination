@@ -2,7 +2,10 @@ library(tidyverse)
 library(patchwork)
 library(scales)
 
-load(here::here("data", "studies_ordered_by_n.RData"))
+
+#source(here::here("scripts", "clean-data-for-figs_2025.R"))
+
+#load(here::here("data", "studies_ordered_by_n.RData"))
 
 selected.tumors <- c("Melanoma", "Lung", "Kidney", "Ureteral", "Bladder") #
 
@@ -36,6 +39,12 @@ for (site in studies) {
       mutate(tmb = (tmb_cont >= cutp) * 1, tmb10 = (tmb_cont >= 10) * 1)
 
     tt <- subset(study.dat.os, study == site)
+
+    tt <- tt %>% group_by(Tumor) %>%
+      mutate(n = n())
+
+    tt <- tt %>%
+      filter(n >= 20)
 
     # New conditions:
     if (nrow(tt) < sample.size.lim) skip.study <- T
@@ -109,6 +118,12 @@ for (site in studies) {
 
     tt <- subset(study.dat.pfs, study == site)
 
+    tt <- tt %>% group_by(Tumor) %>%
+      mutate(n = n())
+
+    tt <- tt %>%
+      filter(n >= 20)
+
     # New conditions:
     if (nrow(tt) < sample.size.lim) skip.study <- T
 
@@ -179,6 +194,18 @@ for (site in studies) {
 
     tt <- subset(study.dat.rr, study == site)
 
+    tt <- tt %>% group_by(Tumor) %>%
+      mutate(n = n())
+
+    # pr <- tt %>% filter(n < 20) %>% pull(Tumor) %>% unique()
+    # print(paste0(cutp, " : ", pr))
+    #
+    # pr2 <- tt %>% filter(n >=  20) %>% pull(Tumor) %>% unique()
+    # print(paste0("included ", cutp, " : ", pr2))
+
+    tt <- tt %>%
+      filter(n >= 20)
+
     # New conditions:
     if (nrow(tt) < sample.size.lim) skip.study <- T
 
@@ -196,11 +223,6 @@ for (site in studies) {
       tmp2 <- ((summary(logistic.fit))$coefficients)
       if (nrow(tmp2) < 2 ) tmp2 <- rbind(tmp2,c(NA, 10^6, NA, NA))
 
-      # if (!is.na(((summary(surv.fit))$coefficients)[, 3])) {
-      #   tmp <- (((summary(surv.fit))$coefficients)[, 3] > 10)
-      # } else {
-      #   tmp <- T
-      # }
 
       if( !any(is.na(tmp2[2,1:2])) ){
         tmp <- (tmp2[2,2] > 10)
@@ -292,14 +314,15 @@ all <- all %>%
            )) %>%
 
   # create HRs
-  mutate(TE = exp(TE)) %>%
-
-  #  large HR truncated
-  mutate(TE = case_when(
-    (analysis %in% c("Overall Survival (HR)", "Progression-free Survival (HR)") & TE > 3) ~ 3,
-    (analysis %in% c("Clinical Benefit Rate (OR)") & TE > 10) ~ 10,
-
-    TRUE ~ TE))
+  mutate(TE = exp(TE))
+# %>%
+#
+#   #  large HR truncated
+#   mutate(TE = case_when(
+#     (analysis %in% c("Overall Survival (HR)", "Progression-free Survival (HR)") & TE > 3) ~ 3,
+#     (analysis %in% c("Clinical Benefit Rate (OR)") & TE > 10) ~ 10,
+#
+#     TRUE ~ TE))
 
 # * Relevel -----------------------------------------------------------------
 
@@ -322,6 +345,7 @@ default_colors <- c(hue_pal()(l))
 
 all <- all %>%
   filter(studlab != "Roh")
+
 all_study_levels <- levels(as.factor(all$studlab))
 in_studies <- which(studies_ordered_by_n %in% all$studlab)
 which(!(studies_ordered_by_n %in% all$studlab))
@@ -364,29 +388,19 @@ formatter <- function(...){
 p <- all %>%
 
   ggplot(.) +
-  geom_hline(yintercept = 1,
+  geom_hline(yintercept = 0,
              color = 'black', alpha = 0.5) +
   geom_line(aes(x = cutpoint,
-                y = TE,
+                y = log2(TE),
                 group=studlab,
                 color=studlab)) +
-  # point ---
-  geom_point(data = filter(all, point.sig == "not significant"),
-             aes(x = cutpoint,
-                 y = TE,
-                 color = studlab,
-                 shape = point.sig),
-             # alpha = point.sig,
-             #  size = point.size.nonsig),
-             show.legend = FALSE,
-             size = 1) +
 
 
   # point ---
   geom_point(data = all,
              aes(x = cutpoint,
                  fill = studlab,
-                 y = TE,
+                 y = log2(TE),
                  shape = point.sig,
                  alpha = point.sig,
                  size = point.size.IJ
@@ -394,6 +408,18 @@ p <- all %>%
              ),
              color = "black") +
   guides(alpha = "none") +
+
+  # point ---
+  geom_point(data = filter(all, point.sig == "not significant"),
+             aes(x = cutpoint,
+                 y = log2(TE),
+                 color = studlab,
+                 shape = point.sig),
+             fill = "white",
+             # alpha = point.sig,
+             #  size = point.size.nonsig),
+             show.legend = FALSE,
+             size = 1) +
 
 
   facet_wrap( ~ analysis, drop = FALSE, scales = "free") +
@@ -414,31 +440,33 @@ p <- all %>%
   # scale_size_continuous(breaks = rev(B^point.size.IJ.breaks), labels = rev(point.size.IJ.labels),
   #                       limits = range(rev(B^point.size.IJ.breaks))) +
   scale_alpha_manual(values = c(.4, .8)) +
-  scale_shape_manual(values=c(1, 21), guide = "none") +
+  scale_shape_manual(values=c(21, 21), guide = "none") +
 
  # theme(axis.text.x = element_text(angle=90))+
 
   theme_bw(base_size = 16)+
   labs(color="Study", shape = "", linetype = "", size = "p-values", alpha = "") +
-  # ylim(c(0, 10))  +
+ # ylim(c(-2, 5))  +
   theme(strip.text.y = element_blank(),
-        panel.grid.minor = element_blank())
+        panel.grid.minor = element_blank()) +
+  ylab(expression("Log"[2]*" Estimate"))
 
 p
 
+
 # Save --------------------------------------------------------------------
-
-
-ggsave(plot = p,
-       filename = here::here("outputs", folder, "suppl-fig-single-pancan.png"),
-       height = 7, width = 19)
-
 p2 <- p +
   geom_vline(xintercept = 10, size = .4)
 
+
 ggsave(plot = p2,
-       filename = here::here("outputs", folder, "suppl-fig-single-pancan_v2.png"),
+       filename = here::here("outputs", folder, "suppl-fig-single-pancan_log_2025-06-08.png"),
        height = 7, width = 19)
+
+
+# ggsave(plot = p2,
+#        filename = here::here("outputs", folder, "suppl-fig-single-pancan_v2.png"),
+#        height = 7, width = 19)
 
 # p3 <- p +
 #   geom_vline(xintercept = 10, size = .4, linetype = "dashed")
@@ -458,6 +486,10 @@ ggsave(plot = p2,
 #
 #
 
+all %>% group_by(analysis) %>%
+  summarise(m = max(log2(TE), na.rm = TRUE))
+all %>% group_by(analysis) %>%
+  summarise(m = min(log2(TE), na.rm = TRUE))
 
 # Plot Patchwork ----------------------------------------------------------
 library(ggplot2)
@@ -466,9 +498,9 @@ library(patchwork)
 
 # Define y-axis limits for each analysis
 ylims <- list(
-  analysis1 = c(0, 3),
-  analysis2 = c(0, 3),
-  analysis3 = c(0, 10)
+  analysis1 = c(-3, 3),
+  analysis2 = c(-3, 3),
+  analysis3 = c(-2, 5)
 )
 
 # Create separate plots for each analysis with custom y-axis limits
@@ -498,25 +530,43 @@ plot_list <- map(plot_list_raw$data, function(data) {
     ylim_values <- ylims[[analysis_name]] # Get ylims for this analysis
 
     p <- ggplot(data) +
-      geom_hline(yintercept = 1, color = 'black', alpha = 0.5) +
-      geom_line(aes(x = cutpoint, y = TE, group = studlab, color = studlab)) +
-      geom_point(data = not_sig,
-                 aes(x = cutpoint, y = TE, color = studlab, shape = point.sig),
-                 show.legend = FALSE, size = 1)
+      geom_hline(yintercept = 0, color = 'black', alpha = 0.5) +
+      geom_line(aes(x = cutpoint, y = log2(TE), group = studlab, color = studlab))
+      # geom_point(data = not_sig,
+      #            aes(x = cutpoint, y = log2(TE), color = studlab, shape = point.sig),
+      #            show.legend = FALSE, size = 1)
+
 
     if(analysis_name == "Overall Survival (HR)") {
       p <- p +
-        geom_point(aes(x = cutpoint, fill = studlab, y = TE, shape = point.sig,
+        geom_point(aes(x = cutpoint, fill = studlab, y = log2(TE), shape = point.sig,
                          alpha = point.sig, size = point.size.IJ),
                    color = "black"
-                    )
+                    ) +
+        geom_point(data = not_sig,
+                                  aes(x = cutpoint,
+                                      y = log2(TE),
+                                      color = studlab,
+                                      shape = point.sig),
+                                  fill = "white",
+                                  show.legend = FALSE,
+                                  size = 1)
     } else {
       p <- p +
-        geom_point(aes(x = cutpoint, fill = studlab, y = TE, shape = point.sig,
+        geom_point(aes(x = cutpoint, fill = studlab, y = log2(TE), shape = point.sig,
                        alpha = point.sig, size = point.size.IJ), color = "black",
-                   show.legend = FALSE)
+                   show.legend = FALSE) +
+        geom_point(data = not_sig,
+                   aes(x = cutpoint,
+                       y = log2(TE),
+                       color = studlab,
+                       shape = point.sig),
+                   fill = "white",
+                   show.legend = FALSE,
+                   size = 1)
     }
-      p + guides(alpha = "none") +
+      p +
+        guides(alpha = "none") +
         scale_x_continuous(breaks = 0:35) +
         scale_color_manual(values = default_colors, na.translate = FALSE, drop = FALSE) +
         xlab('TMB cutoff') +
@@ -526,7 +576,7 @@ plot_list <- map(plot_list_raw$data, function(data) {
         scale_size_discrete(na.translate = FALSE,
                             drop = FALSE, range = c(1, 3)) +
         scale_alpha_manual(values = c(.4, .8), drop = FALSE) +
-        scale_shape_manual(values = c(1, 21), guide = "none", drop = FALSE) +
+        scale_shape_manual(values = c(21, 21), guide = "none", drop = FALSE) +
         theme_bw(base_size = 16) +
         labs(color = "Study", shape = "", linetype = "", size = "p-values", alpha = "") +
         theme(strip.text.y = element_blank(), panel.grid.minor = element_blank()) +
@@ -537,6 +587,7 @@ plot_list <- map(plot_list_raw$data, function(data) {
 # Combine plots with patchwork
 combined_plot <- (
   (plot_list[[1]] + ggtitle("Overall Survival (HR)")) +
+    ylab(expression("Log"[2]*" Estimate")) +
   (plot_list[[2]] + ggtitle("Progression-free Survival (HR)")) +
   (plot_list[[3]] + ggtitle("Clinical Benefit Rate (OR)"))) +
   plot_layout(nrow = 1, guides = "collect")
@@ -545,7 +596,7 @@ combined_plot <- (
 print(combined_plot)
 
 ggsave(plot = combined_plot,
-       filename = here::here("outputs", folder, "fig-S2_single-study-pancan.png"),
+       filename = here::here("outputs", folder, "fig-S2_single-study-pancan_2025-06-08.png"),
        height = 8, width = 20)
 
 

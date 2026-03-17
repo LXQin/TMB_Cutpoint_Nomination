@@ -84,7 +84,7 @@ for (j in seq_along(selected.tumors)) {
 
       tt <- subset( study.dat.os, study == site)
       # # New conditions:
-      if( nrow(tt)<sample.size.lim ) skip.study <- T
+      if( nrow(tt) < sample.size.lim ) skip.study <- T
       # if ( (sum(tt$tmb==0)<5)|(sum(tt$tmb==1)<5) ) skip.study <- T
       # if (sum( (tt$os[tt$tmb10==1]) )<5) skip.study <- T
       # if (sum( (tt$os[tt$tmb10==0]) )<5) skip.study <- T
@@ -184,8 +184,13 @@ for (j in seq_along(selected.tumors)) {
 
 # Progression Free Survival (PFS) ---------------------------------------------
 
+# study.dat.all <- study.dat.all %>%
+#  # filter(!(study %in% c("Liu_Melanoma", "Liu_Melanoma_All cancer types"))) %>%
+#   filter(study != "Samstein") %>%
+#   filter(study != "Samstein_Melanoma")
 
 replica_analysis.pfs <-  RMA.pvals.pfs <- CHRs.pfs <- NULL
+# selected.tumors = "Melanoma"
 
 for (j in seq_along(selected.tumors)) {
   for (cutp in cutpoints){
