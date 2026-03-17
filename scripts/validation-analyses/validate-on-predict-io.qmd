@@ -10,7 +10,7 @@ format:
     toc_float: true
 fontsize: 12pt
 editor_options: 
-  chunk_output_type: console
+  chunk_output_type: inline
 execute:
   echo: false
   message: false
@@ -26,14 +26,24 @@ library(metarep)
 library(tidyverse)
 library(ggsurvfit)
 library(gghighlight)
+library(readxl)
 
 new_data <- read_csv(here::here("raw-data",
-                "new-data_2024-10-24",
+                "predict-io-data_2024-12-19",
                 "T23.01_Dataset_for_sharing - Sheet 1.csv")) %>% 
   janitor::clean_names() 
 
-source(here::here("scripts", "create-main-study-df.R"))
-source(here::here("scripts", "add-goodman-to-data.R"))
+new_data_tmb <- read_xlsx(
+  here::here("raw-data",
+             "predict-io-data_2024-12-19",
+             "T23.01_Dataset_expanded.xlsx")) %>% 
+  janitor::clean_names() 
+
+source(here::here("scripts", "run-all-results.R"))
+# source(here::here("scripts", "add-goodman-to-data.R"))
+# source(here::here("scripts","source-scripts", "generate-results-dfs.R"))
+source(here::here("scripts", "fig-2_3-panels.R"))
+
 # this chunk arranges the data in a long-form data frame
 #study <- names(snv)
 #tumors <- tab_TMB10 <- tab_TMB10_event <- data.summary <- NULL
@@ -43,6 +53,8 @@ time_censor_pfs <- 24
 # sample.size.lim <- 20
 
 
+new_data <- new_data %>%
+  bind_cols(new_data_tmb)
 
 
 ```
@@ -105,7 +117,28 @@ new_data %>% group_by(cancer_type) %>%
             number_os_events =  sum(os, na.rm = TRUE)) 
 ```
 
+Add response (PFS > 6 months)
+
+```{r}
+# Add response
+days_6_mos <- 6
+
+new_data <- new_data %>%
+  mutate(response = case_when(
+    pfs_event == TRUE & pfs_interval < days_6_mos ~ 0, 
+    pfs_event == TRUE & pfs_interval > days_6_mos ~ 1, 
+    pfs_event == FALSE & pfs_interval > days_6_mos ~ 1, 
+    pfs_event == FALSE & pfs_interval < days_6_mos ~ NA_real_
+  ))
+
+new_data %>% 
+  dplyr::select(response) %>%
+  tbl_summary(type = everything() ~ "categorical")
+```
+
 # Compare Original Data to New Data
+
+### Overall Survival
 
 ```{r}
 sel <- study.dat.all %>%
@@ -126,6 +159,7 @@ survfit2(Surv(time.os, os) ~ cohort , data = all_sel) %>%
 ```
 
 
+### Progression-free Survival
 
 ```{r}
 sel <- study.dat.all %>%
@@ -148,6 +182,8 @@ survfit(Surv(time.pfs, pfs) ~ cohort, data = all_sel) %>%
 ```
 
 
+### Progression-free Survival (Melanoma only)
+
 ```{r}
 sel <- study.dat.all %>%
   filter(Tumor %in% c("Melanoma")) %>%
@@ -161,24 +197,73 @@ new <- new_data %>%
 
 all_sel <- bind_rows(sel, new)
 
-survfit(Surv(time.pfs, pfs) ~ cohort, data = all_sel) %>%
+survfit2(Surv(time.pfs, pfs) ~ cohort, data = all_sel) %>%
   ggsurvfit::ggsurvfit() +
   add_pvalue() + 
   add_risktable() + ylim(c(0, 1))
   
 ```
 
-# Individual Study Results
-
-## Bladder
+# Vivli
 
 ```{r}
+dichotomize_column <- function(data, column, cutpoint, new_column_name) {
+  # Check if the column exists in the data
+  if (!column %in% names(data)) {
+    stop("The specified column does not exist in the data frame.")
+  }
+  
+  # Create the new dichotomized column
+  data[[new_column_name]] <- case_when(
+    data[[column]] >= cutpoint ~ "high",
+    data[[column]] < cutpoint ~ "low", 
+    TRUE ~ NA_character_)
+  
+  return(data)
+}
 
+
+
+
+```
+
+
+## Bladder, OS, at c = 10
+
+```{r}
 new_bladder <-  new_data %>%
   filter(Tumor %in% c("Bladder")) 
 
+```
 
-surv.fit <- coxph(Surv(time.os, os) ~ tmb_high , data = new_bladder) %>% 
+```{r}
+# Dichotomize the "value" column with a cutpoint of 5, creating a new column "dichotomized"
+new_bladder <- dichotomize_column(new_bladder, "tmb_value", 10, "dichotomized")
+
+new_bladder %>% dplyr::select(tmb_value, dichotomized, os) %>% 
+  tbl_summary(by = dichotomized)
+
+
+surv.fit <- coxph(Surv(time.os, os) ~ dichotomized , data = new_bladder) %>% 
+  tbl_regression(exponentiate = TRUE) %>%
+  bold_labels()
+
+surv.fit
+
+```
+
+## Bladder, OS, at c = 2
+
+```{r}
+
+# Dichotomize the "value" column with a cutpoint of 5, creating a new column "dichotomized"
+new_bladder <- dichotomize_column(new_bladder, "tmb_value", 2, "dichotomized")
+
+new_bladder %>% dplyr::select(tmb_value, dichotomized, os_event) %>% 
+  tbl_summary(by = dichotomized)
+
+
+surv.fit <- coxph(Surv(time.os, os) ~ dichotomized , data = new_bladder) %>% 
   tbl_regression(exponentiate = TRUE) %>%
   bold_labels()
 
@@ -187,68 +272,272 @@ surv.fit
 ```
 
 
-## Lung
+
+## Bladder, PFS, at c = 10
 
 ```{r}
 
+# Dichotomize the "value" column with a cutpoint of 5, creating a new column "dichotomized"
+new_bladder <- dichotomize_column(new_bladder, "tmb_value", 10, "dichotomized")
+
+new_bladder %>% dplyr::select(tmb_value, dichotomized, pfs) %>% 
+  tbl_summary(by = dichotomized)
+
+
+surv.fit <- coxph(Surv(time.pfs, pfs) ~ dichotomized , data = new_bladder) %>% 
+  tbl_regression(exponentiate = TRUE) %>%
+  bold_labels()
+
+surv.fit
+
+```
+
+
+
+## Bladder: CBR, at c = 10
+
+```{r}
 new_bladder <-  new_data %>%
+  filter(Tumor %in% c("Bladder"))  
+
+
+new_bladder <- dichotomize_column(new_bladder, "tmb_value", 4, "dichotomized")
+
+new_bladder %>% 
+  dplyr::select(tmb_value, dichotomized, response) %>% 
+  tbl_summary(by = dichotomized)
+
+fit <- glm(response ~ dichotomized, data = new_bladder, family = binomial()) %>% 
+  tbl_regression(exponentiate = TRUE) %>%
+  bold_labels()
+
+fit
+```
+## Melanoma, OS, at c = 10
+
+```{r}
+new_mel <-  new_data %>%
+  filter(Tumor %in% c("Melanoma")) 
+
+```
+
+```{r}
+# Dichotomize the "value" column with a cutpoint of 5, creating a new column "dichotomized"
+new_mel <- dichotomize_column(new_mel, "tmb_value", 10, "dichotomized")
+
+new_mel %>% 
+  dplyr::select(tmb_value, dichotomized, os) %>% 
+  tbl_summary(by = dichotomized)
+
+surv.fit <- coxph(Surv(time.os, os) ~ dichotomized, data = new_mel) %>% 
+  tbl_regression(exponentiate = TRUE) %>%
+  bold_labels()
+
+surv.fit
+
+```
+
+## Melanoma:  PFS, at c = 10
+
+
+```{r}
+# Dichotomize the "value" column with a cutpoint of 5, creating a new column "dichotomized"
+new_mel <- dichotomize_column(new_mel, "tmb_value", 10, "dichotomized")
+
+new_mel %>% 
+  dplyr::select(tmb_value, dichotomized, pfs) %>% 
+  tbl_summary(by = dichotomized)
+
+surv.fit <- coxph(Surv(time.pfs, pfs) ~ dichotomized, data = new_mel) %>% 
+  tbl_regression(exponentiate = TRUE) %>%
+  bold_labels()
+
+surv.fit
+
+```
+
+## Melanoma:  PFS, at c = 10
+
+```{r}
+# Dichotomize the "value" column with a cutpoint of 5, creating a new column "dichotomized"
+new_mel <- dichotomize_column(new_mel, "tmb_value", 10, "dichotomized")
+
+new_mel %>% 
+  dplyr::select(tmb_value, dichotomized, pfs) %>% 
+  tbl_summary(by = dichotomized)
+
+surv.fit <- coxph(Surv(time.pfs, pfs) ~ dichotomized, data = new_mel) %>% 
+  tbl_regression(exponentiate = TRUE) %>%
+  bold_labels()
+
+surv.fit
+
+```
+
+## Melanoma: CBR, at c = 10
+
+```{r}
+# Dichotomize the "value" column with a cutpoint of 5, creating a new column "dichotomized"
+new_mel <- dichotomize_column(new_mel, "tmb_value", 10, "dichotomized")
+
+new_mel %>% 
+  dplyr::select(tmb_value, dichotomized, response) %>% 
+  tbl_summary(by = dichotomized)
+
+fit <- glm(response ~ dichotomized, data = new_mel, family = binomial()) %>% 
+  tbl_regression(exponentiate = TRUE) %>%
+  bold_labels()
+
+fit
+
+```
+
+## Melanoma: CBR, at c = 5
+
+```{r}
+# Dichotomize the "value" column with a cutpoint of 5, creating a new column "dichotomized"
+new_mel <- dichotomize_column(new_mel, "tmb_value", 5, "dichotomized")
+
+new_mel %>% 
+  dplyr::select(tmb_value, dichotomized, response) %>% 
+  tbl_summary(by = dichotomized)
+
+fit <- glm(response ~ dichotomized, data = new_mel, family = binomial()) %>% 
+  tbl_regression(exponentiate = TRUE) %>%
+  bold_labels()
+
+fit
+```
+
+
+## Lung, OS, at c = 10
+
+```{r}
+new_lung <-  new_data %>%
+  filter(Tumor %in% c("Lung")) 
+
+new_lung <- dichotomize_column(new_lung, "tmb_value", 10, "dichotomized")
+
+new_lung %>% 
+  dplyr::select(tmb_value, dichotomized, os) %>% 
+  tbl_summary(by = dichotomized)
+
+surv.fit <- coxph(Surv(time.os, os) ~ dichotomized, data = new_lung) %>% 
+  tbl_regression(exponentiate = TRUE) %>%
+  bold_labels()
+
+surv.fit
+```
+
+## Lung: PFS, at c = 10
+
+```{r}
+new_lung <-  new_data %>%
+  filter(Tumor %in% c("Lung")) 
+
+new_lung <- dichotomize_column(new_lung, "tmb_value", 10, "dichotomized")
+
+new_lung %>% 
+  dplyr::select(tmb_value, dichotomized, pfs) %>% 
+  tbl_summary(by = dichotomized)
+
+surv.fit <- coxph(Surv(time.pfs, pfs) ~ dichotomized, data = new_lung) %>% 
+  tbl_regression(exponentiate = TRUE) %>%
+  bold_labels()
+
+surv.fit
+```
+
+## Lung: CBR, at c = 10
+
+```{r}
+new_lung <-  new_data %>%
   filter(Tumor %in% c("Lung")) 
 
 
-surv.fit <- coxph(Surv(time.os, os) ~ tmb_high , data = new_bladder) %>% 
+new_lung <- dichotomize_column(new_lung, "tmb_value", 10, "dichotomized")
+
+new_lung %>% 
+  dplyr::select(tmb_value, dichotomized, response) %>% 
+  tbl_summary(by = dichotomized)
+
+fit <- glm(response ~ dichotomized, data = new_lung, family = binomial()) %>% 
   tbl_regression(exponentiate = TRUE) %>%
   bold_labels()
 
-surv.fit
-
+fit
 ```
 
-
-## Melanoma
+## Lung: CBR, at c = 2
 
 ```{r}
+new_lung <-  new_data %>%
+  filter(Tumor %in% c("Lung")) 
 
-new_bladder <-  new_data %>%
-  filter(Tumor %in% c("Melanoma")) 
 
+new_lung <- dichotomize_column(new_lung, "tmb_value", 2, "dichotomized")
 
-surv.fit <- coxph(Surv(time.os, os) ~ tmb_high , data = new_bladder) %>% 
+new_lung %>% 
+  dplyr::select(tmb_value, dichotomized, response) %>% 
+  tbl_summary(by = dichotomized)
+
+fit <- glm(response ~ dichotomized, data = new_lung, family = binomial()) %>% 
   tbl_regression(exponentiate = TRUE) %>%
   bold_labels()
 
-surv.fit
-
+fit
 ```
 
+## Lung: CBR, at c = 3
 
+```{r}
+new_lung <-  new_data %>%
+  filter(Tumor %in% c("Lung")) 
+
+
+new_lung <- dichotomize_column(new_lung, "tmb_value", 3, "dichotomized")
+
+new_lung %>% 
+  dplyr::select(tmb_value, dichotomized, response) %>% 
+  tbl_summary(by = dichotomized)
+
+fit <- glm(response ~ dichotomized, data = new_lung, family = binomial()) %>% 
+  tbl_regression(exponentiate = TRUE) %>%
+  bold_labels()
+
+fit
+```
+
+## Lung: CBR, at c = 4
+
+```{r}
+new_lung <-  new_data %>%
+  filter(Tumor %in% c("Lung")) 
+
+
+new_lung <- dichotomize_column(new_lung, "tmb_value", 4, "dichotomized")
+
+new_lung %>% 
+  dplyr::select(tmb_value, dichotomized, response) %>% 
+  tbl_summary(by = dichotomized)
+
+fit <- glm(response ~ dichotomized, data = new_lung, family = binomial()) %>% 
+  tbl_regression(exponentiate = TRUE) %>%
+  bold_labels()
+
+fit
+```
 # Goodman
 
-```{r}
-gm %>% 
-  filter(Tumor == "Melanoma") %>%
-  dplyr::select(rr, tmb_cont) %>%
-  tbl_summary(by = rr, 
-              statistic = everything() ~ "{median} ({p25} - {p75}) [{min} - {max}]") %>%
-  add_p()
-```
 
 
-```{r}
-gm %>% 
-  filter(Tumor == "Lung") %>%
-  dplyr::select(rr, tmb_cont) %>%
-  tbl_summary(by = rr, 
-              statistic = everything() ~ "{median} ({p25} - {p75}) [{min} - {max}]") %>%
-  add_p()
-```
-
-## Clinical Benefit Rate
 
 ```{r}
 
 dat <- all_all %>%
   filter(analysis == "Clinical Benefit Rate (OR)") %>%
-  filter(studlab == "Goodman") %>% filter(Tumor == "Melanoma")
+  filter(studlab == "Goodman") %>% 
+  filter(Tumor == "Melanoma")
 #%>%
 ```
 
@@ -261,11 +550,75 @@ dat %>% slice_min(pv) %>% pull(cutpoint)
 dat %>% ggplot(aes(x = cutpoint, y =  pv)) + geom_col()
 ```
 
+### Melanoma: CBR at Cutpoint 10
+
+```{r}
+dat %>%
+  filter(cutpoint == 10) %>%
+  pull(pv) %>%
+  signif(., 3)
+```
+
+```{r}
+dat %>% ggplot(aes(x = cutpoint, y =  pv)) + geom_col()
+```
+
+### Melanoma: CBR at Cutpoint 5
+
+```{r}
+dat %>%
+  filter(cutpoint == 5) %>%
+  pull(pv) %>%
+  signif(., 3)
+```
 
 
-## PFS
+### Lung : CBR at Cutpoint 10
 
-### Melanoma
+```{r}
+dat <- all_all %>%
+  filter(analysis == "Clinical Benefit Rate (OR)") %>%
+  filter(studlab == "Goodman") %>% 
+  filter(Tumor == "Lung")
+#%>%
+```
+
+```{r}
+dat %>%
+  filter(cutpoint == 10) %>%
+  pull(pv) %>%
+  signif(., 3)
+```
+
+### Lung : CBR at Cutpoint 2
+
+```{r}
+dat %>%
+  filter(cutpoint == 2) %>%
+  pull(pv) %>%
+  signif(., 3)
+```
+
+### Lung : CBR at Cutpoint 3
+
+```{r}
+dat %>%
+  filter(cutpoint == 3) %>%
+  pull(pv) %>%
+  signif(., 3)
+```
+
+### Lung : CBR at Cutpoint 4
+
+```{r}
+dat %>%
+  filter(cutpoint == 4) %>%
+  pull(pv) %>%
+  signif(., 3)
+```
+
+
+### Melanoma: PFS at Cutpoint 10
 
 ```{r}
 
@@ -285,7 +638,16 @@ dat %>% slice_min(pv) %>% pull(cutpoint)
 dat %>% ggplot(aes(x = cutpoint, y =  pv)) + geom_col()
 ```
 
-### Lung
+
+```{r}
+dat %>%
+  filter(cutpoint == 10) %>%
+  pull(pv) %>%
+  signif(., 3)
+```
+
+
+### Lung: PFS at Cutpoint 10
 
 ```{r}
 
@@ -305,3 +667,62 @@ dat %>% slice_min(pv) %>% pull(cutpoint)
 dat %>% ggplot(aes(x = cutpoint, y =  pv)) + geom_col()
 ```
 
+
+```{r}
+dat %>%
+  filter(cutpoint == 10) %>%
+  pull(pv) %>%
+  signif(., 3)
+```
+
+
+### Melanoma: OS at Cutpoint 10
+
+```{r}
+
+dat <- all_all %>%
+  filter(analysis == "Overall Survival (HR)") %>%
+  filter(studlab == "Goodman") %>% 
+  filter(Tumor == "Melanoma")
+
+```
+
+```{r}
+dat %>%
+  filter(cutpoint == 10) %>%
+  pull(pv) %>%
+  signif(., 3)
+```
+### Lung: Cutpoint 10
+
+```{r}
+
+dat <- all_all %>%
+  filter(analysis == "Overall Survival (HR)") %>%
+  filter(studlab == "Goodman") %>% 
+  filter(Tumor == "Lung")
+
+```
+
+### Bladder: PFS Cutpoint 10
+
+```{r}
+
+dat <- all_all %>%
+  filter(analysis == "Progression-free Survival (HR)") %>%
+  filter(studlab == "Goodman") %>% 
+  filter(Tumor == "Bladder")
+
+```
+
+
+### Bladder: CBR Cutpoint 10
+
+```{r}
+
+dat <- all_all %>%
+  filter(analysis == "Clinical Benefit Rate (OR)") %>%
+  filter(studlab == "Goodman") %>% 
+  filter(Tumor == "Bladder")
+
+```
