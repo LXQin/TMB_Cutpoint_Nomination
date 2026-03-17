@@ -8,13 +8,14 @@ library(tidyverse)
 # `number.studies` is from `generate-results-df.R` and is the number of studies that result from `metagen()` as `k`
 
 # PFS ---------------------------------------------------------------------
-
-cutoff.data.pfs <- CHRs.pfs %>%
+cutoff.data.pfs.raw <- CHRs.pfs %>%
   left_join(replica_analysis.pfs) %>%
-  filter(Tumor != 'All cancer types') %>%
-
+  filter(Tumor != "All cancer types") %>%
   # pfs_n is generated in paper-stats.R script and is total number of included studies for each tumor (n > 19)
-  left_join(pfs_n, by = "Tumor") %>%
+  left_join(pfs_n, by = "Tumor")
+
+# Old Metric ---------------------------------------------------------------
+cutoff.data.pfs.old <- cutoff.data.pfs.raw %>%
 
   # >= 20 n to be eligible
   rename("n_eligible_studies" = n_studies_total,
@@ -22,9 +23,88 @@ cutoff.data.pfs <- CHRs.pfs %>%
 
   # `number.studies` (now called `n_included_studies_at_cutpoint`) is generated in the `generate-results-dfs.R` script and is non-NA HRs/ORs (meta$k)
   mutate(m = ( u_max_L/n_included_studies_at_cutpoint + log(n_included_studies_at_cutpoint/n_eligible_studies))) %>%
+  # Replicability only exists when at least 2 studies replicate.
   mutate(m = replace(m, u_max_L < 2 , 0)) %>%
   pivot_longer(cols = c('m','u_max_L','n_included_studies_at_cutpoint'), names_to = 'Metric', values_to = 'value')
 
+
+# PFS New Metric (added 2026-02-10)---------------------------------------------
+
+cutoff.data.pfs <- cutoff.data.pfs.raw %>%
+  rename(
+    "u_max_L" = u_max_L,
+    "J0" = n_studies_total,         # total eligible studies (J0)
+    "J"  = number.studies           # analyzable at cutoff (J)
+  )
+
+# 2) Build a lookup tabl- one B_adaptive per unique J0
+# This implements:
+# a(J0) = max_J (1/J) * {log(J0/J) + J0/J}
+# b(J0) = min_J (2/J) * {log(J0/J) + J0/J}
+# B(J0) = (a + b)/2
+B_lookup <- cutoff.data.pfs %>%
+  distinct(J0) %>%
+  mutate(
+    B_adaptive = vapply(J0, function(J0i) {
+      if (is.na(J0i) || J0i < 2) return(NA_real_)
+      Js <- 2:J0i
+      h  <- log(J0i / Js) + (J0i / Js)
+      aj0 <- max((1 / Js) * h)
+      bj0 <- min((2 / Js) * h)
+      (aj0 + bj0) / 2
+    }, numeric(1))
+  )
+
+cutoff.data.pfs <- cutoff.data.pfs %>%
+  left_join(B_lookup, by = "J0") %>%
+  mutate(
+
+    # penalty bracket (only defined when J > 0)
+    g = if_else(J > 0, log(J0 / J) + (J0 / J), NA_real_),
+
+    # choose B: default ---
+    B_default = 1,
+
+    penalty_adaptive = B_adaptive * g,
+    penalty_default = B_default * g,
+
+    # adjusted metric
+    m_adaptive = (u_max_L / J) - penalty_adaptive,
+    m_default = case_when(
+      u_max_L >= 2 ~ ((u_max_L / J) - penalty_default),
+      u_max_L < 2 ~ 0
+  ))
+
+# If you want the long format like before:
+cutoff.data.pfs.default <- cutoff.data.pfs %>%
+  dplyr::select(-contains("penalty"),
+                -all_of("g"),
+                -contains("B_"),
+                -m_adaptive) %>%
+  rename("n_eligible_studies" = J0,
+         "n_included_studies_at_cutpoint" = J,
+         "m" = m_default) %>%
+  pivot_longer(cols = c( "m",
+                        "u_max_L", "n_included_studies_at_cutpoint"),
+               names_to = "Metric",
+               values_to = "value")
+
+cutoff.data.pfs.adaptive <- cutoff.data.pfs %>%
+  dplyr::select(-contains("penalty"),
+                -all_of("g"),
+                -contains("B_"),
+                -m_default) %>%
+  rename("n_eligible_studies" = J0,
+         "n_included_studies_at_cutpoint" = J,
+         "m" = m_adaptive) %>%
+  mutate(m = replace(m, u_max_L < 2 , 0)) %>%
+  pivot_longer(cols = c( "m",
+                         "u_max_L", "n_included_studies_at_cutpoint"),
+               names_to = "Metric",
+               values_to = "value")
+
+
+cutoff.data.pfs <- cutoff.data.pfs.new
 
 
 # Response Rate -----------------------------------------------------------
@@ -45,8 +125,9 @@ cutoff.data.rr <- cutoff.data.rr %>%
          "n_included_studies_at_cutpoint" = number.studies) %>%
 
   mutate(m = ( u_max_L/n_included_studies_at_cutpoint + log(n_included_studies_at_cutpoint/n_eligible_studies)  ) ) %>%
-  mutate(m = replace(m, u_max_L < 2 , 0)) %>% #NA?
-  pivot_longer(cols = c('m','u_max_L','n_included_studies_at_cutpoint' ), names_to = 'Metric', values_to = 'value')
+  mutate(m = replace(m, u_max_L < 2 , 0)) %>%
+  pivot_longer(cols = c('m','u_max_L','n_included_studies_at_cutpoint' ),
+               names_to = 'Metric', values_to = 'value')
 
 
 
@@ -293,8 +374,15 @@ m <- m_stat_figure %>%
 
 
 m
+
+
 ggsave(plot = m,
        filename = here::here("outputs", folder, "fig-5_replicability-cohorts.png"),
+       height =15, width = 11)
+
+
+ggsave(plot = m,
+       filename = here::here("outputs", folder, "v2-fig-5_replicability-cohorts.png"),
        height =15, width = 11)
 
 # m2 <- m +
