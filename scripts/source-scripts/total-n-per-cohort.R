@@ -63,8 +63,9 @@ studies_ordered_by_n <- check_endpoint_totals %>%
   arrange(desc(n_studies_total)) %>%
   pull(study)
 
-save(studies_ordered_by_n, file = here::here("data", "studies_ordered_by_n.RData"))
+#save(studies_ordered_by_n, file = here::here("data", "studies_ordered_by_n.RData"))
 
+save(studies_ordered_by_n, file = here::here("data", "NEWstudies_ordered_by_n.RData"))
 
 
 # TMB ---------------------------------------------------------------------

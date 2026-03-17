@@ -20,4 +20,28 @@ Then you can run figure scripts:
 	- `fig-4_replicability-plot.R`
 	- `fig-S2-single-study-pancan.R`
 
+Sensitivity Anlayses:
+
+
+## How to Run
+
+- `run-all-results.R`
+
+## Updates
+
+### 2026-02-09
+
+- downloaded data from: https://www.orcestra.ca/clinical_icb to update ORR endpoint
+
 	
+### 2026-02-12: 
+
+Major Updates Due to:
+
+	- ORR endpoint used instead of CBR, which changed inclusion criteria and number of events
+	- New defined metric 
+
+To Run:
+- `run-all-results.R`
+- `create-main-study-df-EDIT.R` 
+- `update-orr-endpoint.R`
