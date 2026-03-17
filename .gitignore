@@ -52,7 +52,7 @@ admin
 outputs/archive*
 raw-data
 scripts/archive
-
+outputs/*
 # dont ignore derived variables xlsx file
 !derived_variables*.xlsx
 !derived_variables*.xls
