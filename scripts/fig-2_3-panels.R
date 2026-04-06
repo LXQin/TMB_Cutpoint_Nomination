@@ -213,6 +213,20 @@ dat$Tumor <- factor(dat$Tumor, levels = c("Melanoma",
 #
 # dat$studlab <- fct_relevel(dat$studlab, all_study_levels)
 
+# --- Step 1: Identify empty facet combinations ---
+# Get all combinations of your faceting variables
+all_combinations <- expand.grid(
+  Tumor = unique(dat$Tumor),  # row facet variable
+  analysis     = unique(dat$analysis)       # col facet variable
+)
+
+# Find which combinations have NO data
+# empty_facets <- all_combinations %>%
+#   anti_join(na.omit(dat), by = c("Tumor", "analysis"))
+
+empty_facets <- data.frame(
+  Tumor = factor("Ureteral", levels = levels(dat$Tumor))
+)
 
 rr <- ggplot(dat) +
   geom_hline(yintercept = 1,
@@ -247,6 +261,16 @@ rr <- ggplot(dat) +
   guides(alpha = "none") +
 
   facet_grid(Tumor ~ .,  drop = FALSE) +
+  
+  # Grey out empty panels — must come BEFORE other geoms
+  geom_rect(
+    data        = empty_facets,
+    aes(xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = Inf),
+    fill        = "grey4",
+    alpha = 0.3,
+    color       = NA,
+    inherit.aes = FALSE   # don't inherit x/y/color mappings from main aes()
+  ) +
 
   scale_x_continuous(breaks = 0:35) +
 

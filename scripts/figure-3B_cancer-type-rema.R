@@ -1,5 +1,5 @@
 
-source(here::here("scripts", "clean-data-for-figs_2025.R"))
+source(here::here("scripts", "source-scripts", "clean-data-for-figs_2025.R"))
 
 # * Overall Effect ----------------------------------------------------------------------
 
@@ -185,7 +185,7 @@ os
 # ** RR ----------------------------------------------------------------------
 
 dat <- all_all %>%
-  filter(analysis == "Clinical Benefit Rate (OR)")
+  filter(analysis == "Overall Response (OR)")
 
 
 
@@ -256,7 +256,7 @@ rr <- ggplot(dat) +
   theme_bw(base_size = 14)+
   labs(color="Study", shape = "", linetype = "", size = "p-values", alpha = "") +
  # ylim(c(0, 11)) +
-  ggtitle("Clinical Benefit Rate (OR)")
+  ggtitle("Overall Response (OR)")
 
 rr
 

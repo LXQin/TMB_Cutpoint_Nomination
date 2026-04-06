@@ -169,7 +169,7 @@ cos <- cutoff.data.os %>%
   mutate(endpoint = "Overall Survival (HR)")
 
 crr <- cutoff.data.rr %>%
-  mutate(endpoint = "Clinical Benefit Rate (OR)")
+  mutate(endpoint = "Overall Response (OR)")
 
 call <- cpfs %>%
   bind_rows(cos) %>%
@@ -228,7 +228,7 @@ m_dat$Tumor <- fct_relevel(m_dat$Tumor,
 m_dat$endpoint <- fct_relevel(m_dat$endpoint,
                             "Overall Survival (HR)",
                             "Progression-free Survival (HR)",
-                            "Clinical Benefit Rate (OR)"
+                            "Overall Response (OR)"
 
 )
 
@@ -284,7 +284,7 @@ m_stat_figure <- m_dat %>%
                Tumor %in% c("Lung",
                             "Melanoma",
                             "Bladder", "Ureteral", "Kidney") ~ NA_character_,
-             endpoint == "Clinical Benefit Rate (OR)"  &
+             endpoint == "Overall Response (OR)"  &
                Tumor %in% c("Bladder", "Ureteral", "Kidney") ~ NA_character_,
              endpoint == "Overall Survival (HR)"  &
                Tumor %in% c("Lung", "Ureteral", "Kidney") ~ NA_character_,
@@ -352,7 +352,7 @@ m <- m_stat_figure %>%
             ymin = -Inf,ymax = Inf,alpha = 0.2) +
 
 
-  geom_rect(data = filter(tp, endpoint == 'Clinical Benefit Rate (OR)',
+  geom_rect(data = filter(tp, endpoint == 'Overall Response (OR)',
                           Tumor %in% c( "Bladder")),
             fill = "skyblue", xmin = -Inf,xmax = Inf,
             ymin = -Inf,ymax = Inf,alpha = 0.2) +
@@ -363,7 +363,7 @@ m <- m_stat_figure %>%
             fill = "grey4", xmin = -Inf,xmax = Inf,
             ymin = -Inf,ymax = Inf,alpha = 0.3) +
 
-  geom_rect(data = filter(tp, endpoint == 'Clinical Benefit Rate (OR)',
+  geom_rect(data = filter(tp, endpoint == 'Overall Response (OR)',
                           Tumor %in% c( "Ureteral", "Kidney")),
             fill = "grey4", xmin = -Inf,xmax = Inf,
             ymin = -Inf,ymax = Inf,alpha = 0.3) +

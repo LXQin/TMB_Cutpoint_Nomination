@@ -11,7 +11,7 @@ pfs_dat <- RMA.pvals.pfs %>%
   mutate(analysis = "Progression-free Survival (HR)")
 
 rr_dat <- RMA.pvals.rr %>%
-  mutate(analysis = "Clinical Benefit Rate (OR)")
+  mutate(analysis = "Overall Response (OR)")
 
 all <- os_dat %>%
   bind_rows(pfs_dat) %>%
@@ -88,7 +88,8 @@ all$point.size.IJ <- fct_rev(all$point.size.IJ)
 all$analysis <- fct_relevel(all$analysis,
                         "Overall Survival (HR)",
                         "Progression-free Survival (HR)",
-                        "Clinical Benefit Rate (OR)")
+                        "Overall Response (OR)")
+                       # "Clinical Benefit Rate (OR)")
 
 # Plot --------------------------------------------------------------------
 

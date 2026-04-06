@@ -180,7 +180,7 @@ m_dat$Tumor <- fct_relevel(m_dat$Tumor,
 m_dat$endpoint <- fct_relevel(m_dat$endpoint,
                               "Overall Survival (HR)",
                               "Progression-free Survival (HR)",
-                              "Response (ORR)"
+                              "Overall Response (OR)"
 
 )
 
@@ -220,13 +220,14 @@ m_stat_figure <- m_dat %>%
   mutate(max_label =
            case_when(
              endpoint == "Progression-free Survival (HR)" &
-               Tumor %in% c("Lung",
-                            "Melanoma",
+               Tumor %in% c(
+            
                             "Bladder", "Ureteral", "Kidney") ~ NA_character_,
-             endpoint == "Response (ORR)"  &
-               Tumor %in% c("Bladder", "Ureteral", "Kidney") ~ NA_character_,
-             endpoint == "Overall Survival (HR)"  &
-               Tumor %in% c("Lung", "Ureteral", "Kidney") ~ NA_character_,
+             endpoint == "Overall Response (OR)"  &
+               Tumor %in% c( "Ureteral", "Kidney") ~ NA_character_,
+
+            #  endpoint == "Overall Survival (HR)"  &
+            #    Tumor %in% c("Lung", "Ureteral", "Kidney") ~ NA_character_,
 
              TRUE ~ max_label))
 
@@ -283,24 +284,24 @@ m <- m_stat_figure %>%
  # scale_y_continuous(breaks = c(0, .2, .4, .6, .8, 1.0)) +
 
   # cannot be established --
-  geom_rect(data = filter(tp, endpoint == 'Progression-free Survival (HR)',
-                          Tumor %in% c(
-                            "Melanoma",
-                            "Lung")),
-            fill = "skyblue", xmin = -Inf,xmax = Inf,
-            ymin = -Inf,ymax = Inf,alpha = 0.2) +
+  # geom_rect(data = filter(tp, endpoint == 'Progression-free Survival (HR)',
+  #                         Tumor %in% c(
+  #                           "Melanoma",
+  #                           "Lung")),
+  #           fill = "skyblue", xmin = -Inf,xmax = Inf,
+  #           ymin = -Inf,ymax = Inf,alpha = 0.2) +
 
 
-  geom_rect(data = filter(tp, endpoint == 'Overall Survival (HR)',
-                          Tumor %in% c( "Ureteral", "Lung", "Kidney")),
-            fill = "skyblue", xmin = -Inf,xmax = Inf,
-            ymin = -Inf,ymax = Inf,alpha = 0.2) +
+  # geom_rect(data = filter(tp, endpoint == 'Overall Survival (HR)',
+  #                         Tumor %in% c( "Ureteral", "Lung", "Kidney")),
+  #           fill = "skyblue", xmin = -Inf,xmax = Inf,
+  #           ymin = -Inf,ymax = Inf,alpha = 0.2) +
 
 
-  geom_rect(data = filter(tp, endpoint == 'Response (ORR)',
-                          Tumor %in% c( "Bladder")),
-            fill = "skyblue", xmin = -Inf,xmax = Inf,
-            ymin = -Inf,ymax = Inf,alpha = 0.2) +
+  # geom_rect(data = filter(tp, endpoint == 'Response (ORR)',
+  #                         Tumor %in% c( "Bladder")),
+  #           fill = "skyblue", xmin = -Inf,xmax = Inf,
+  #           ymin = -Inf,ymax = Inf,alpha = 0.2) +
 
 
   geom_rect(data = filter(tp, endpoint == 'Progression-free Survival (HR)',
@@ -308,10 +309,11 @@ m <- m_stat_figure %>%
             fill = "grey4", xmin = -Inf,xmax = Inf,
             ymin = -Inf,ymax = Inf,alpha = 0.3) +
 
-  geom_rect(data = filter(tp, endpoint == 'Response (ORR)',
+  geom_rect(data = filter(tp, endpoint == "Overall Response (OR)",
                           Tumor %in% c( "Ureteral", "Kidney")),
             fill = "grey4", xmin = -Inf,xmax = Inf,#
             ymin = -Inf,ymax = Inf,alpha = 0.3) +
+  
   scale_x_continuous(breaks = 0:20) +
   theme(panel.grid.minor = element_blank(),
         axis.text.x = element_text(size=12))

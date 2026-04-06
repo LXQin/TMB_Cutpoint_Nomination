@@ -277,7 +277,7 @@ table(pfs_dat$studlab)
 
 # * RR ---
 rr_dat <- pancan_single_rr %>%
-  mutate(analysis = "Clinical Benefit Rate (OR)")
+  mutate(analysis = "Overall Response (OR)")
 
 table(rr_dat$studlab)
 
@@ -320,7 +320,7 @@ all <- all %>%
 #   #  large HR truncated
 #   mutate(TE = case_when(
 #     (analysis %in% c("Overall Survival (HR)", "Progression-free Survival (HR)") & TE > 3) ~ 3,
-#     (analysis %in% c("Clinical Benefit Rate (OR)") & TE > 10) ~ 10,
+#     (analysis %in% c("Overall Response (OR)") & TE > 10) ~ 10,
 #
 #     TRUE ~ TE))
 
@@ -375,7 +375,7 @@ all$point.size.IJ <- fct_rev(all$point.size.IJ)
 all$analysis <- fct_relevel(all$analysis,
                             "Overall Survival (HR)",
                             "Progression-free Survival (HR)",
-                            "Clinical Benefit Rate (OR)")
+                            "Overall Response (OR)")
 
 # Plot --------------------------------------------------------------------
 
@@ -589,7 +589,7 @@ combined_plot <- (
   (plot_list[[1]] + ggtitle("Overall Survival (HR)")) +
     ylab(expression("Log"[2]*" Estimate")) +
   (plot_list[[2]] + ggtitle("Progression-free Survival (HR)")) +
-  (plot_list[[3]] + ggtitle("Clinical Benefit Rate (OR)"))) +
+  (plot_list[[3]] + ggtitle("Overall Response (OR)"))) +
   plot_layout(nrow = 1, guides = "collect")
 
 # Print the combined plot

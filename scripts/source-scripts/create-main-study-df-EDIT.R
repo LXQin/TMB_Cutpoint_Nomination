@@ -28,14 +28,17 @@ for (j in seq_along(selected.tumors)){
     # extracting outcomes:
     OS_study <- phenoData(snv[[i]])$os[ phenoData(snv[[i]])$primary ==tum ]
     PFS_study <- phenoData(snv[[i]])$pfs[ phenoData(snv[[i]])$primary ==tum ]
-    RR_study <- phenoData(snv[[i]])$response[ phenoData(snv[[i]])$primary ==tum ] %>%
+
+    # This was formerly rr
+    CBR_study <- phenoData(snv[[i]])$response[ phenoData(snv[[i]])$primary ==tum ] %>%
       recode(., 'NR'='0', 'R'='1') %>% as.numeric(.)
     
-    RECIST_study_full <- phenoData(snv[[i]])$recist[ phenoData(snv[[i]])$primary ==tum ] %>%
+    # This is now defined by RECIST
+    RR_study <- phenoData(snv[[i]])$recist[ phenoData(snv[[i]])$primary ==tum ] %>%
       as.character()
 
-    if(length(RECIST_study_full) > 0) {
-      RECIST_study <- RECIST_study_full%>%
+    if(length(RR_study) > 0) {
+      RR_study <- RR_study %>%
         recode(., 'NR'='0','SD'= '0', 'PD' = '0', 'CR'='1', 'PR'='1') %>% as.numeric(.)
     }
 
@@ -76,8 +79,9 @@ for (j in seq_along(selected.tumors)){
                                   time.pfs = time.pfs,
                                   rr_id = rr_id,
                                   rr = RR_study, 
-                                  recist = RECIST_study,
-                                  recist_full = RECIST_study_full),
+                                  cbr = CBR_study
+                             #     recist_full = RECIST_study_full
+                                ),
                        study.dat)
   }
 
@@ -129,18 +133,44 @@ for (j in seq_along(selected.tumors)){
 
 
 # Prepare for Pipeline ---------------------------------------------------
+# study.dat.all <- study.dat.all %>%
+#   dplyr::select(-contains("_id"), -recist_full) %>%
+#   rename("rr_old" = rr) %>%
+#   rename("rr" = "recist")
+
 study.dat.all <- study.dat.all %>%
-  dplyr::select(-contains("_id"), -recist_full) %>%
-  rename("rr_old" = rr) %>%
-  rename("rr" = "recist")
+  dplyr::select(-contains("_id"))
 
-# Check ------------------------------------------------------------------
+x <- study.dat.all %>%
+  filter(study == "Braun")
+# Check CBR Numbers match old RR numbers
 
+cbr_data <- study.dat.all %>% 
+  group_by(study, Tumor) %>% 
+  nest() %>%
+  mutate(data = map(data, ~filter(.x, !is.na(cbr)))) %>%
+  unnest(cols = c(data))
 
+cbr_data %>%
+  group_by(study, Tumor) %>%
+  dplyr::count() %>% flyCSV::flyCSV()
+  
+# Check new RR numbers
+
+rr_data <- study.dat.all %>% 
+  group_by(study, Tumor) %>% 
+  nest() %>%
+  mutate(data = map(data, ~filter(.x, !is.na(rr)))) %>%
+  unnest(cols = c(data))
+
+rr_data %>%
+  group_by(study, Tumor) %>%
+  dplyr::count() %>% flyCSV::flyCSV()
+# Check Tumors per study ------------------------------------------------------------------
 
 study.dat.all %>% dplyr::select(study, Tumor) %>%
   distinct() %>%
-  group_by(Tumor) %>% count()
+  group_by(Tumor) %>% dplyr::count()
 
 # study.dat.all %>%
 
@@ -150,6 +180,31 @@ x <- study.dat.all %>% filter(study == "Samstein") %>%
   filter(Tumor == "Melanoma") %>%
   filter(!is.na(pfs))
 
+x <- study.dat.all %>% filter(study == "Samstein") %>%
+  filter(Tumor == "Melanoma") %>%
+  filter(!is.na(pfs))
+
 
 x <- study.dat.all %>% 
   filter(study == "Rizvi.15") 
+
+
+# Check raw data ---------------------------------------------------------
+
+
+snv_extract <- map(snv, function(x) {
+  res <- phenoData(x)@data
+  n <- names(res)
+})
+
+x <- phenoData(snv$Samstein)@data 
+
+#x <- snv$Samstein@experimentData 
+y <- x %>% filter(primary == "Melanoma") 
+table(y$recist)
+
+x <- phenoData(snv$Jung)@data 
+
+#x <- snv$Samstein@experimentData 
+y <- x %>% filter(primary == "Lung") 
+table(y$recist)

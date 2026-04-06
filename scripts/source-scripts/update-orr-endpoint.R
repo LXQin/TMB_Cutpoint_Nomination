@@ -10,24 +10,38 @@ library(dplyr)
 load(here::here("raw-data", "ICB_snv_filtered.RData"))
 source(file = here::here('scripts', 'source-scripts', 'interaction_estimation_simulations_functions_Karissa.R'))
 
+select_cols = FALSE
 
 snv_extract <- map(snv, function(x) {
   res <- phenoData(x)@data
   n <- names(res)
 
-  if("recist" %in% n) {
-    res %>%  dplyr::select("patientid" = patient,
-              "Tumor" = primary,
-              "time.pfs" = t.pfs,
-              "pfs" = pfs,
-              "time.os" = t.os,
-              "os" = os,
-              "recist" = recist)
+  if(select_cols) {
+    if("recist" %in% n) {
+      res2 <- res %>%  dplyr::select("patientid" = patient,
+                "Tumor" = primary,
+                "time.pfs" = t.pfs,
+                "pfs" = pfs,
+                "time.os" = t.os,
+                "os" = os,
+                "recist" = recist)
+      return(res2)
+    }
+
+  } else {
+    return(res)
   }
 
 })
 
-#map(snv_extract, ~.x %>% dplyr::select(patientid, recist, response))
+map(snv_extract, ~names(.x))
+all_df <- map(snv_extract, ~filter(.x, primary %in%  c('Melanoma', 'Lung', 'Kidney', 'Ureteral', 'Bladder')))
+
+all_df <- map(all_df,
+   ~.x %>% 
+     dplyr::select(patient, recist, response, all_of(c("t.pfs","pfs","t.os","os"))))
+
+
 
 # Read in all Data Files --------------------------------------------------
 
