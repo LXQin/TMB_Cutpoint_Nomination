@@ -2,9 +2,12 @@ library(ggpubr)
 library(tidyverse)
 library(gtsummary)
 library(metarep)
+library(Biobase)
 
 load(here::here("raw-data", "ICB_snv_filtered.RData"))
-source(file = here::here('scripts', 'source-scripts', 'interaction_estimation_simulations_functions_Karissa.R'))
+
+# source(file = here::here('scripts', 'source-scripts', 
+# 'interaction_estimation_simulations_functions_Karissa.R'))
 
 # this chunk arranges the data in a long-form data frame
 study <- names(snv)
@@ -141,6 +144,30 @@ for (j in seq_along(selected.tumors)){
 study.dat.all <- study.dat.all %>%
   dplyr::select(-contains("_id"))
 
+save(here::here("data", "study.dat.all"))
+
+# Explore ----------------------------------------------------------------
+
+
+
+study.dat.all %>%
+  select(study, Tumor, tmb) %>%
+  tbl_summary(by = Tumor) %>%
+  add_overall()
+
+study.dat.all %>%
+  select(study, Tumor, tmb_cont) %>%
+  tbl_continuous(variable = tmb_cont, by = Tumor) %>%
+  add_overall() |>
+  modify_missing_symbol(
+    symbol = "--",
+    columns = all_stat_cols(),
+    rows = variable == "Tumor")
+
+check <- study.dat.all %>%
+  group_by(study, Tumor) %>%
+  count()
+
 x <- study.dat.all %>%
   filter(study == "Braun")
 # Check CBR Numbers match old RR numbers
@@ -166,9 +193,15 @@ rr_data <- study.dat.all %>%
 rr_data %>%
   group_by(study, Tumor) %>%
   dplyr::count() %>% flyCSV::flyCSV()
+
 # Check Tumors per study ------------------------------------------------------------------
 
 study.dat.all %>% dplyr::select(study, Tumor) %>%
+  distinct() %>%
+  group_by(Tumor) %>% dplyr::count()
+
+study.dat.all %>% 
+  dplyr::select(study, Tumor) %>%
   distinct() %>%
   group_by(Tumor) %>% dplyr::count()
 
