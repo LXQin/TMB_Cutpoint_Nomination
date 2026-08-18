@@ -146,7 +146,7 @@ cos <- cutoff.data.os %>%
   mutate(endpoint = "Overall Survival (HR)")
 
 crr <- cutoff.data.rr %>%
-  mutate(endpoint = "Overall Response (OR)")
+  mutate(endpoint = "Objective Response (OR)")
 
 
 call <- cpfs %>%
@@ -180,7 +180,7 @@ m_dat$Tumor <- fct_relevel(m_dat$Tumor,
 m_dat$endpoint <- fct_relevel(m_dat$endpoint,
                               "Overall Survival (HR)",
                               "Progression-free Survival (HR)",
-                              "Overall Response (OR)"
+                              "Objective Response (OR)"
 
 )
 
@@ -197,6 +197,7 @@ tp$cutpoint <- tp$m <- 1
 # Get Data Frame of Maximums -----
 
 max_val <- m_dat %>%
+  filter(u_max_L >= 2) %>%  # only replicable cutoffs
   group_by(Tumor, endpoint) %>%
   slice_max(m, with_ties = TRUE)  %>%
   slice_max(cutpoint) %>%
@@ -223,7 +224,7 @@ m_stat_figure <- m_dat %>%
                Tumor %in% c(
             
                             "Bladder", "Ureteral", "Kidney") ~ NA_character_,
-             endpoint == "Overall Response (OR)"  &
+             endpoint == "Objective Response (OR)"  &
                Tumor %in% c( "Ureteral", "Kidney") ~ NA_character_,
 
             #  endpoint == "Overall Survival (HR)"  &
@@ -309,7 +310,7 @@ m <- m_stat_figure %>%
             fill = "grey4", xmin = -Inf,xmax = Inf,
             ymin = -Inf,ymax = Inf,alpha = 0.3) +
 
-  geom_rect(data = filter(tp, endpoint == "Overall Response (OR)",
+  geom_rect(data = filter(tp, endpoint == "Objective Response (OR)",
                           Tumor %in% c( "Ureteral", "Kidney")),
             fill = "grey4", xmin = -Inf,xmax = Inf,#
             ymin = -Inf,ymax = Inf,alpha = 0.3) +
@@ -328,7 +329,7 @@ m
 #        height =15, width = 11)
 
 ggsave(plot = m,
-       filename = here::here("outputs", folder, "mstat-fig-adaptive-penalty.png"),
+       filename = here::here("outputs", folder, "fig3-mstat-fig-adaptive-penalty.png"),
        height =15, width = 11)
 
 
@@ -337,3 +338,8 @@ ggsave(plot = m,
 
 write_csv(m_dat, here::here("outputs", folder, "replicability-results.csv"))
 
+m_dat_exp <- m_dat %>%
+  group_by(Tumor, endpoint) %>%
+  arrange(cutpoint,.by_group = TRUE)
+
+m_dat_exp %>% flyCSV::flyCSV()

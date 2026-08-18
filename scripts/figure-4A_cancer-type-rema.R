@@ -1,5 +1,5 @@
-
-source(here::here("scripts", "source-scripts", "clean-data-for-figs_2025.R"))
+#load(here::here("data", paste0("all_all_raw_", Sys.Date(), ".RData")))
+#source(here::here("scripts", "source-scripts", "clean-data-for-figs_2025.R"))
 
 # * Overall Effect ----------------------------------------------------------------------
 
@@ -13,7 +13,7 @@ all_all <- all_all_raw %>%
 
 # ** PFS --------
 
-
+#
 dat <- all_all %>%
   filter(analysis == "Progression-free Survival (HR)")
 
@@ -91,8 +91,8 @@ pfs <- ggplot(dat) +
   labs(color="Study", shape = "", linetype = "", size = "p-values", alpha = "") +
 #  ylim(c(0, 4))  +
   ylim(c(-2, 1)) +
-  theme(strip.text.y = element_blank())  +
-  ggtitle("Progression-free Survival (HR)")
+  theme(strip.text.y = element_blank(), plot.title = element_text(size = 12))  +
+  ggtitle("Progression-free Survival Log2(HR)")
 
 
 pfs
@@ -174,8 +174,8 @@ os <- ggplot(dat) +
   labs(color="Study", shape = "", linetype = "", size = "p-values", alpha = "") +
  # ylim(c(0, 4)) +
   ylim(c(-2, 1)) +
-  theme(strip.text.y = element_blank()) +
-  ggtitle("Overall Survival (HR)") +
+  theme(strip.text.y = element_blank(), plot.title = element_text(size = 12)) +
+  ggtitle("Overall Survival Log2(HR)") +
  # ylab("Estimate")
   ylab(expression("Log"[2]*" Estimate"))
  # ylab(y=expression(Blah[1][d]))
@@ -256,7 +256,8 @@ rr <- ggplot(dat) +
   theme_bw(base_size = 14)+
   labs(color="Study", shape = "", linetype = "", size = "p-values", alpha = "") +
  # ylim(c(0, 11)) +
-  ggtitle("Overall Response (OR)")
+  theme(plot.title = element_text(size = 12)) +
+  ggtitle("Objective Response Log2(OR)")
 
 rr
 
@@ -302,7 +303,7 @@ library(patchwork)
 
 ggsave(here::here("outputs",
                   folder,
-                  "fig-3B_rema-logscale.png"),
+                  "fig-4A_rema-logscale.png"),
        height = 8, width = 13)
 
 # ggsave(here::here("outputs",

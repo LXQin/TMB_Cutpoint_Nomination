@@ -3,7 +3,11 @@ library(scales)
 
 
 #load(here::here("data", "studies_ordered_by_n.RData"))
-load(here::here("data", "NEWstudies_ordered_by_n.RData"))
+load(here::here("data", "studies_ordered_by_n.RData"))
+load(here::here("data", paste0("study.dat.all", "_", Sys.Date(), ".RData")))
+
+folder <- "without-goodman_2026-04-10"
+
 # Prep Data ---------------------------------------------------------------
 
 # TMB ranges per tumor/study:

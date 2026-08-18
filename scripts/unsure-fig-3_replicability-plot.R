@@ -104,7 +104,7 @@ cutoff.data.pfs.adaptive <- cutoff.data.pfs %>%
                values_to = "value")
 
 
-cutoff.data.pfs <- cutoff.data.pfs.new
+cutoff.data.pfs <- cutoff.data.pfs.adaptive
 
 
 # Response Rate -----------------------------------------------------------
@@ -377,12 +377,12 @@ m
 
 
 ggsave(plot = m,
-       filename = here::here("outputs", folder, "fig-5_replicability-cohorts.png"),
+       filename = here::here("outputs", folder, "fig-3_replicability-cohorts.png"),
        height =15, width = 11)
 
 
 ggsave(plot = m,
-       filename = here::here("outputs", folder, "v2-fig-5_replicability-cohorts.png"),
+       filename = here::here("outputs", folder, "v2-fig-3_replicability-cohorts.png"),
        height =15, width = 11)
 
 # m2 <- m +

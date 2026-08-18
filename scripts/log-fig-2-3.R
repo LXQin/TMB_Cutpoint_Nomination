@@ -1,5 +1,5 @@
 
-source(here::here("scripts", "clean-data-for-figs_2025.R"))
+#source(here::here("scripts", "clean-data-for-figs_2025.R"))
 
 # Palette  --------------------------------------------------------------------
 
@@ -24,14 +24,19 @@ all_all_raw$studlab <- factor(all_all_raw$studlab, levels = studies_sub)
 # 2- 3 Panel Plots --------------------------------------------------------------------
 
 df_plot <- all_all_raw %>%
-  filter(studlab != "Overall")
+  filter(studlab != "Overall") %>%
+  mutate(analysis = recode(analysis,
+    "Progression-free Survival (HR)" = "Progression-free Survival Log2(HR)",
+    "Overall Survival (HR)"          = "Overall Survival Log2(HR)",
+    "Overall Response (OR)"          = "Objective Response Log2(OR)"
+  ))
 
 levels(df_plot$point.sig)
 
 #  PFS --------
 
 dat_pfs <- df_plot %>%
-  filter(analysis == "Progression-free Survival (HR)")
+  filter(analysis == "Progression-free Survival Log2(HR)")
 
 levels(dat_pfs$studlab)
 levels(dat_pfs$Tumor)
@@ -104,10 +109,11 @@ pfs <- ggplot(dat_pfs) +
   theme(axis.text.x = element_text(angle=90))+
 
   theme_bw(base_size = 14)+
+  
   labs(color="Study", shape = "", linetype = "", size = "p-values", alpha = "") +
-  ylim(c(-3, 3.5))  +
-  # theme(strip.text.y = element_blank())  +
-  ggtitle("Progression-free Survival (HR)")
+  ylim(c(-3, 1.3))  +
+  theme(strip.text.y = element_blank(), plot.title = element_text(size = 12))  +
+  ggtitle("Progression-free Survival Log2(HR)")
 
 
 pfs
@@ -116,7 +122,7 @@ pfs
 # OS ---------------------------------------------------------------------
 
 dat_os <- df_plot %>%
-  filter(analysis == "Overall Survival (HR)")
+  filter(analysis == "Overall Survival Log2(HR)")
 
 levels(dat_os$studlab)
 levels(dat_os$Tumor)
@@ -180,9 +186,9 @@ os <- ggplot(dat_os) +
 
   theme_bw(base_size = 14) +
   labs(color="Study", shape = "", linetype = "", size = "p-values", alpha = "") +
-  ylim(c(-3, 3.5))  +
-  theme(strip.text.y = element_blank()) +
-  ggtitle("Overall Survival (HR)") +
+  ylim(c(-3, 1.3))  +
+  theme(strip.text.y = element_blank(), plot.title = element_text(size = 12)) +
+  ggtitle("Overall Survival Log2(HR)") +
   ylab(expression("Log"[2]*" Estimate"))
 
 os
@@ -192,7 +198,7 @@ os
 # ** RR ----------------------------------------------------------------------
 
 dat <- df_plot %>%
-  filter(analysis == "Clinical Benefit Rate (OR)")
+  filter(analysis == "Objective Response Log2(OR)")
 
 
 dat$Tumor <- factor(dat$Tumor, levels = c("Melanoma",
@@ -253,11 +259,13 @@ rr <- ggplot(dat) +
   scale_shape_manual(values = c(21, 21), guide = "none") +
 
   theme(axis.text.x = element_text(angle=90))+
+#  theme(strip.text.y = element_blank()) +
 
   theme_bw(base_size = 14)+
   labs(color="Study", shape = "", linetype = "", size = "p-values", alpha = "") +
- # ylim(c(0, 11)) +
-  ggtitle("Clinical Benefit Rate (OR)")
+  ylim(c(-1.45, 4.55)) +
+  theme(plot.title = element_text(size = 12)) +
+  ggtitle("Objective Response Log2(OR)")
 
 rr
 
@@ -286,7 +294,7 @@ os + pfs + rr + plot_layout(guides = 'collect') &
 
 ggsave(filename = here::here("outputs",
                              folder,
-                             "fig-2-log2scale_2025-06-06.png"),
+                             "fig-2_log2HR_ylim-2to075.png"),
        height = 8, width = 13)
 
 # ggsave(filename = here::here("outputs",
@@ -316,19 +324,19 @@ ggsave(filename = here::here("outputs",
 #        height = 8, width = 13)
 
 # add line at tmb = 10
-(os +
-    geom_vline(xintercept = 10, size = .4, linetype = "dashed")) +
-  (pfs + geom_vline(xintercept = 10, size = .4, linetype = "dashed")) +
-  (rr + geom_vline(xintercept = 10, size = .4, linetype = "dashed")) +
-  plot_layout(guides = 'collect') &
-  theme(
+# (os +
+#     geom_vline(xintercept = 10, size = .4, linetype = "dashed")) +
+#   (pfs + geom_vline(xintercept = 10, size = .4, linetype = "dashed")) +
+#   (rr + geom_vline(xintercept = 10, size = .4, linetype = "dashed")) +
+#   plot_layout(guides = 'collect') &
+#   theme(
 
-    panel.grid.minor = element_blank(),
-    axis.text.x = element_text(angle=90, size = 8))
+#     panel.grid.minor = element_blank(),
+#     axis.text.x = element_text(angle=90, size = 8))
 
 
-ggsave(here::here("outputs",
-                  folder,
-                  "fig-2_single-cohort_log-e.png"),
-       height = 8, width = 13)
+# ggsave(here::here("outputs",
+#                   folder,
+#                   "fig-2_single-cohort_log-e.png"),
+#        height = 8, width = 13)
 

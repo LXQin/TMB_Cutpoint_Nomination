@@ -2,7 +2,12 @@ library(tidyverse)
 library(patchwork)
 library(ggh4x)
 
-# THIS HAS TOTALS TO CHECK OMITTED
+load(here::here("data", paste0("study.dat.all", "_", Sys.Date(), ".RData")))
+
+# Supplemental Table 2 ---------------------------------------------------
+
+
+# Table S2: THIS HAS TOTALS TO CHECK OMITTED
 check_endpoint_totals <- study.dat.all %>%
   filter(Tumor != "All cancer types") %>%
   group_by(study, Tumor) %>%
@@ -14,8 +19,13 @@ check_endpoint_totals <- study.dat.all %>%
     n_os_event = sum(os, na.rm = TRUE),
     n_rr = sum(!is.na(rr)),
     n_rr_event = sum(rr, na.rm = TRUE),
+    n_cbr = sum(!is.na(cbr)),
+    n_cbr_event = sum(cbr, na.rm = TRUE),
 
-  ) %>% arrange(Tumor)
+  ) %>% arrange(study)
+
+# Supplemental Table 2
+write_csv(check_endpoint_totals, file = here::here("data", "check_endpoint_totals.csv"))
 
 check_endpoint_totals %>%
   group_by(study) %>%
@@ -50,6 +60,7 @@ rr_n <- check_endpoint_totals %>%
   summarise(n_studies_total = n())
 
 studies_ordered_by_n <- check_endpoint_totals %>%
+  ungroup() %>%
   mutate(study = fct_recode(
     study,
     `Miao, D #1` = "Miao.1",
@@ -65,7 +76,7 @@ studies_ordered_by_n <- check_endpoint_totals %>%
 
 #save(studies_ordered_by_n, file = here::here("data", "studies_ordered_by_n.RData"))
 
-save(studies_ordered_by_n, file = here::here("data", "NEWstudies_ordered_by_n.RData"))
+save(studies_ordered_by_n, file = here::here("data", "studies_ordered_by_n.RData"))
 
 
 # TMB ---------------------------------------------------------------------

@@ -2,8 +2,16 @@ library(tidyverse)
 library(patchwork)
 library(ggh4x)
 library(scales)
+
+
 #load(here::here("data", "studies_ordered_by_n.RData"))
-load(here::here("data", "NEWstudies_ordered_by_n.RData"))#
+load(here::here("data", "studies_ordered_by_n.RData"))#
+
+results_file <- tail(sort(list.files(here::here("data"), pattern = "^results_dfs_.*\\.RData$", full.names = TRUE)), 1)
+load(results_file)
+
+load(here::here("data", paste0("study.dat.all", "_", Sys.Date(), ".RData")))
+
 # ─────────────────────────────────────────────────────────────
 # STEP 1: Identify study-tumor pairs with < 20 observations
 # ─────────────────────────────────────────────────────────────
@@ -124,3 +132,4 @@ all_all_raw <- bind_rows(all, meta_data) %>%
                          `Van Allen` = "Van_Allen")
   )
 
+save(all_all_raw, file = here::here("data", paste0("all_all_raw_", Sys.Date(), ".RData")))

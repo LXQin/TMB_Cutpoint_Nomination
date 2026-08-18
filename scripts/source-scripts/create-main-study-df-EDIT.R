@@ -6,18 +6,17 @@ library(Biobase)
 
 load(here::here("raw-data", "ICB_snv_filtered.RData"))
 
-# source(file = here::here('scripts', 'source-scripts', 
-# 'interaction_estimation_simulations_functions_Karissa.R'))
-
 # this chunk arranges the data in a long-form data frame
 study <- names(snv)
 tumors <- tab_TMB10 <- tab_TMB10_event <- data.summary <- NULL
+
+# Set Censoring windows and sample size limit for inclusion in analyses
 time_censor_os <- 36
 time_censor_pfs <- 24
 study.dat.all <- NULL
 sample.size.lim <- 20
 
-selected.tumors <- c('Melanoma', 'Lung', 'Kidney', 'Ureteral', 'Bladder')#,  'Other'
+selected.tumors <- c('Melanoma', 'Lung', 'Kidney', 'Ureteral', 'Bladder')
 
 #pdf( here::here("outputs",'forestplots_at_10.pdf'), width = 9, height = 3.5)
 
@@ -38,9 +37,11 @@ for (j in seq_along(selected.tumors)){
     
     # This is now defined by RECIST
     RR_study <- phenoData(snv[[i]])$recist[ phenoData(snv[[i]])$primary ==tum ] %>%
-      as.character()
+      as.character() %>% trimws()
 
     if(length(RR_study) > 0) {
+      unexpected <- setdiff(unique(RR_study), c('NR','SD','PD','CR','PR', NA))
+      if(length(unexpected) > 0) message("Study ", study[i], " (", tum, ") unexpected recist values: ", paste(unexpected, collapse=", "))
       RR_study <- RR_study %>%
         recode(., 'NR'='0','SD'= '0', 'PD' = '0', 'CR'='1', 'PR'='1') %>% as.numeric(.)
     }
@@ -134,110 +135,7 @@ for (j in seq_along(selected.tumors)){
 }
 
 
-
-# Prepare for Pipeline ---------------------------------------------------
-# study.dat.all <- study.dat.all %>%
-#   dplyr::select(-contains("_id"), -recist_full) %>%
-#   rename("rr_old" = rr) %>%
-#   rename("rr" = "recist")
-
 study.dat.all <- study.dat.all %>%
   dplyr::select(-contains("_id"))
 
-save(here::here("data", "study.dat.all"))
-
-# Explore ----------------------------------------------------------------
-
-
-
-study.dat.all %>%
-  select(study, Tumor, tmb) %>%
-  tbl_summary(by = Tumor) %>%
-  add_overall()
-
-study.dat.all %>%
-  select(study, Tumor, tmb_cont) %>%
-  tbl_continuous(variable = tmb_cont, by = Tumor) %>%
-  add_overall() |>
-  modify_missing_symbol(
-    symbol = "--",
-    columns = all_stat_cols(),
-    rows = variable == "Tumor")
-
-check <- study.dat.all %>%
-  group_by(study, Tumor) %>%
-  count()
-
-x <- study.dat.all %>%
-  filter(study == "Braun")
-# Check CBR Numbers match old RR numbers
-
-cbr_data <- study.dat.all %>% 
-  group_by(study, Tumor) %>% 
-  nest() %>%
-  mutate(data = map(data, ~filter(.x, !is.na(cbr)))) %>%
-  unnest(cols = c(data))
-
-cbr_data %>%
-  group_by(study, Tumor) %>%
-  dplyr::count() %>% flyCSV::flyCSV()
-  
-# Check new RR numbers
-
-rr_data <- study.dat.all %>% 
-  group_by(study, Tumor) %>% 
-  nest() %>%
-  mutate(data = map(data, ~filter(.x, !is.na(rr)))) %>%
-  unnest(cols = c(data))
-
-rr_data %>%
-  group_by(study, Tumor) %>%
-  dplyr::count() %>% flyCSV::flyCSV()
-
-# Check Tumors per study ------------------------------------------------------------------
-
-study.dat.all %>% dplyr::select(study, Tumor) %>%
-  distinct() %>%
-  group_by(Tumor) %>% dplyr::count()
-
-study.dat.all %>% 
-  dplyr::select(study, Tumor) %>%
-  distinct() %>%
-  group_by(Tumor) %>% dplyr::count()
-
-# study.dat.all %>%
-
-#   group_by(study, Tumor) %>% count() %>% View()
-
-x <- study.dat.all %>% filter(study == "Samstein") %>%
-  filter(Tumor == "Melanoma") %>%
-  filter(!is.na(pfs))
-
-x <- study.dat.all %>% filter(study == "Samstein") %>%
-  filter(Tumor == "Melanoma") %>%
-  filter(!is.na(pfs))
-
-
-x <- study.dat.all %>% 
-  filter(study == "Rizvi.15") 
-
-
-# Check raw data ---------------------------------------------------------
-
-
-snv_extract <- map(snv, function(x) {
-  res <- phenoData(x)@data
-  n <- names(res)
-})
-
-x <- phenoData(snv$Samstein)@data 
-
-#x <- snv$Samstein@experimentData 
-y <- x %>% filter(primary == "Melanoma") 
-table(y$recist)
-
-x <- phenoData(snv$Jung)@data 
-
-#x <- snv$Samstein@experimentData 
-y <- x %>% filter(primary == "Lung") 
-table(y$recist)
+save(study.dat.all, file = here::here("data", paste0("study.dat.all", "_", Sys.Date(), ".RData")))

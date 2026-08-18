@@ -1,7 +1,7 @@
 library(tidyverse)
 library(patchwork)
 library(scales)
-
+library(survival)
 
 #source(here::here("scripts", "clean-data-for-figs_2025.R"))
 
@@ -596,7 +596,7 @@ combined_plot <- (
 print(combined_plot)
 
 ggsave(plot = combined_plot,
-       filename = here::here("outputs", folder, "fig-S2_single-study-pancan_2025-06-08.png"),
+       filename = here::here("outputs", folder, "fig-S2_single-study-pancan.png"),
        height = 8, width = 20)
 
 

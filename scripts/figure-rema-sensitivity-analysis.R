@@ -1,5 +1,6 @@
 #source(here::here("scripts", "run-all-results.R"))
-source(here::here("scripts",  "clean-data-for-figs_2025.R"))
+#source(here::here("scripts",  "clean-data-for-figs_2025.R"))
+load(here::here("data", paste0("all_all_raw_", Sys.Date(), ".RData")))
 
 all_all <- all_all_raw %>%
   filter(studlab == "Overall")

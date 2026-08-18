@@ -2,6 +2,7 @@ library(tidyverse)
 library(patchwork)
 
 #source(here::here("scripts", "generate-results-dfs.R"))
+load(here::here("data", paste0("all_all_raw_", Sys.Date(), ".RData")))
 
 
 os_dat <- RMA.pvals.os %>%
@@ -11,7 +12,7 @@ pfs_dat <- RMA.pvals.pfs %>%
   mutate(analysis = "Progression-free Survival (HR)")
 
 rr_dat <- RMA.pvals.rr %>%
-  mutate(analysis = "Overall Response (OR)")
+  mutate(analysis = "Objective Response (OR)")
 
 all <- os_dat %>%
   bind_rows(pfs_dat) %>%
@@ -88,7 +89,7 @@ all$point.size.IJ <- fct_rev(all$point.size.IJ)
 all$analysis <- fct_relevel(all$analysis,
                         "Overall Survival (HR)",
                         "Progression-free Survival (HR)",
-                        "Overall Response (OR)")
+                        "Objective Response (OR)")
                        # "Clinical Benefit Rate (OR)")
 
 # Plot --------------------------------------------------------------------
@@ -251,12 +252,12 @@ p2 <- p +
   geom_vline(xintercept = 10, size = .4)
 
 ggsave(plot = p2,
-       filename = here::here("outputs", folder, "fig-3-rema_log_2025-06-02.png"),
+       filename = here::here("outputs", folder, "fig-4B-rema_log_2025-06-02.png"),
        height = 5, width = 14)
 
 
 ggsave(plot = p,
-       filename = here::here("outputs", folder, "fig-3-rema_noline.png"),
+       filename = here::here("outputs", folder, "fig-4B-rema_noline.png"),
        height = 5, width = 14)
 
 # p3 <- p +
