@@ -1,10 +1,10 @@
 library(tidyverse)
 
 #folder <- "with-goodman_2025-01-21"
-folder <- "without-goodman_2026-03-17"
+folder <- "without-goodman_2026-05-31"
 #folder <- "without-goodman_2025-01-12"
-
-source(here::here("scripts", "source-scripts", "create-main-study-df.R"))
+ 
+#source(here::here("scripts", "source-scripts", "create-main-study-df.R"))
 
 if(str_detect(folder, "with-goodman")) {
   source(here::here("scripts", "add-goodman-to-data.R"))

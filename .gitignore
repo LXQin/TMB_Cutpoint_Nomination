@@ -58,3 +58,5 @@ outputs/*
 !derived_variables*.xlsx
 !derived_variables*.xls
 !data_date.txt
+outputs/forestplots_at_10.pdf
+reviewer-comments.md
