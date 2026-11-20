@@ -25,7 +25,9 @@ source(
     'interaction_estimation_simulations_functions_Karissa.R'
   )
 )
-load(here::here("data", paste0("study.dat.all", "_", Sys.Date(), ".RData")))
+data_date <- "2026-05-31"
+
+load(here::here("data", paste0("study.dat.all", "_", data_date, ".RData")))
 
 # --- Global parameters --------------------------------------------------------
 time_censor_os <- 36 # OS follow-up truncation (months)

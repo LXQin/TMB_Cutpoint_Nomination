@@ -2,7 +2,8 @@ library(tidyverse)
 library(patchwork)
 library(ggh4x)
 
-load(here::here("data", paste0("study.dat.all", "_", Sys.Date(), ".RData")))
+data_date <- "2026-05-31"
+load(here::here("data", paste0("study.dat.all", "_", data_date, ".RData")))
 
 # Supplemental Table 2 ---------------------------------------------------
 
@@ -77,6 +78,8 @@ studies_ordered_by_n <- check_endpoint_totals %>%
 #save(studies_ordered_by_n, file = here::here("data", "studies_ordered_by_n.RData"))
 
 save(studies_ordered_by_n, file = here::here("data", "studies_ordered_by_n.RData"))
+
+source(here::here("scripts", "source-scripts", "build-study-color-map.R"))
 
 
 # TMB ---------------------------------------------------------------------
