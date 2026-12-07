@@ -62,3 +62,49 @@ dev.off()
 pdf(here::here("Box1B.pdf"), width = 11, height = 3.5)
 forest(rep_b)
 dev.off()
+
+# Original toy code from Iman (for reference) -------------------------------
+# Note: metob$pval gives per-study two-sided p-values, not the pooled REMA p
+
+library(metarep)
+library(meta)
+library(dplyr)
+
+
+
+# example 3/3 replicability -------------------------------------------
+
+toy <- data.frame( study = c('C', 'D', 'E'),
+                   mean1 = c( 190,115, 160),
+                   mean2 = c(130,110,  145),
+                   SE1 = c(24,22,26),
+                   SE2 = c(30,22, 30 ),
+                   n2 = c(100, 110, 30),
+                   n1 = c(100, 102, 30))
+metob <- metacont(studlab = toy$study, sm='MD',
+                  n.e =toy$n1, mean.e = toy$mean1, sd.e = toy$SE1,
+                  n.c = toy$n2, mean.c = toy$mean2, sd.c = toy$SE2 ,
+                  random = T, common = F)
+
+metarep::metarep(metob,t = 0.2,report.u.max = T,alternative = 'greater') %>% forest(digits=2)
+round(digits = 5, metob$pval)
+
+
+
+# example 2/2 replicability -------------------------------------------
+
+toy <- data.frame( study = c('A', 'B'),
+                   mean1 = c(113, 142),
+                   mean2 = c(110,  130),
+                   SE1 = c(10,26),
+                   SE2 = c(10, 30 ),
+                   n2 = c( 110, 30),
+                   n1 = c(102, 30) )
+metob <- metacont(studlab = toy$study, sm='MD',
+                  n.e =toy$n1, mean.e = toy$mean1, sd.e = toy$SE1,
+                  n.c = toy$n2, mean.c = toy$mean2, sd.c = toy$SE2 ,
+                  random = T, common = F)
+
+(met <- metarep::metarep(metob,t = 0.2,report.u.max = T,alternative = 'greater'))
+forest(met,digits=2)
+round(digits = 5, metob$pval)
